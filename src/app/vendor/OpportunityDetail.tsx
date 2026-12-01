@@ -6,7 +6,7 @@ import {
 import ResponseTab, { HowTo } from "./ResponseTab";
 import { Btn, Card, CardHead, Crumbs, Nav, StatusPill, CYAN, inputCls, ok, fail } from "./ui";
 
-const TABS = [["tender", "Advertisement"], ["response", "Response"], ["clarifications", "Clarifications"], ["history", "History"]] as const;
+const TABS = [["tender", "Details"], ["response", "Response"], ["clarifications", "Clarifications"], ["history", "History"]] as const;
 
 function TenderTab({ o }: { o: Opp }) {
   return (
