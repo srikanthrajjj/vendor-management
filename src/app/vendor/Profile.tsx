@@ -1,11 +1,11 @@
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { FileText, Lock, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { fmtDate, fmtSize } from "./store";
 import { Btn, Card, Field, Empty, inputCls, ok, fail } from "./ui";
 
 /* ───────── Data ───────── */
-type Info = { title: string; firstName: string; lastName: string; dob: string; gender: string; nationality: string; residence: string; language: string; taxId: string };
+type Info = { vendorId: string; vendorName: string; category: string; title: string; firstName: string; lastName: string; dob: string; gender: string; nationality: string; residence: string; language: string; taxId: string };
 type ContactInfo = { email: string; phone: string; altPhone: string; address: string; city: string; postal: string; country: string };
 type Exp = { id: string; role: string; org: string; from: string; to: string; desc: string };
 type Edu = { id: string; degree: string; institution: string; year: string; country: string };
@@ -15,7 +15,7 @@ type Profile = { info: Info; contact: ContactInfo; exp: Exp[]; edu: Edu[]; skill
 
 const iso = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 const DEFAULT: Profile = {
-  info: { title: "Ms", firstName: "Shirin", lastName: "Haghi", dob: "1988-04-12", gender: "Female", nationality: "Indian", residence: "India", language: "English", taxId: "ABCPH1234K" },
+  info: { vendorId: "V-100482", vendorName: "Shirin Haghi", category: "Individual Consultants", title: "Ms", firstName: "Shirin", lastName: "Haghi", dob: "1988-04-12", gender: "Female", nationality: "Indian", residence: "India", language: "English", taxId: "ABCPH1234K" },
   contact: { email: "shirin.haghi@smileventures.example", phone: "+91 98765 43210", altPhone: "", address: "EV-137 Sage Lane", city: "Bengaluru", postal: "560001", country: "India" },
   exp: [
     { id: "e1", role: "Senior Procurement Consultant", org: "Smile Ventures Pvt Ltd", from: "2021-03", to: "", desc: "Leads tender preparation and contract delivery for health and education supply programmes." },
@@ -36,7 +36,7 @@ const DEFAULT: Profile = {
   ],
 };
 
-const KEY = "vendor-profile-v1";
+const KEY = "vendor-profile-v2";
 function loadProfile(): Profile { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch { /* ignore */ } return DEFAULT; }
 let pstate: Profile = loadProfile();
 const psubs = new Set<() => void>();
@@ -95,37 +95,79 @@ function SelectField({ id, label, value, onChange, options }: { id: string; labe
   return <Field label={label} htmlFor={id}><select id={id} className={inputCls()} value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option key={o}>{o}</option>)}</select></Field>;
 }
 
-/* ───────── Basic Information / Contact (view + edit) ───────── */
-type FieldDef<T> = { key: keyof T & string; label: string; type?: string; required?: boolean; options?: string[]; full?: boolean };
+/* ───────── Basic Information / Contact: current value beside a new value ─────────
+   Each editable field has a "Change" switch. Only switched-on fields that differ from the current value are submitted;
+   locked fields are managed by UNICEF and have no new-value input. */
+type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; required?: boolean; options?: string[]; locked?: boolean };
 function FormSection<T extends Record<string, string>>({ what, value, fields, apply }: { what: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [changing, setChanging] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState(false);
-  const missing = (f: FieldDef<T>) => tried && f.required && !draft[f.key].trim();
+  const groups = [...new Set(fields.map(f => f.group))];
+  const show = (f: FieldDef<T>, v: string) => (f.type === "date" && v ? fmtDate(v) : v || "—");
+  const empty = (f: FieldDef<T>) => !!changing[f.key] && f.required && !draft[f.key].trim();
+  const changed = fields.filter(f => !f.locked && changing[f.key] && draft[f.key].trim() !== value[f.key]);
+  const reset = () => { setEdit(false); setTried(false); setChanging({}); };
+  const toggle = (f: FieldDef<T>, on: boolean) => { setChanging(c => ({ ...c, [f.key]: on })); if (!on) setDraft(d => ({ ...d, [f.key]: value[f.key] })); };
   const save = () => {
     setTried(true);
-    if (fields.some(f => f.required && !draft[f.key].trim())) return fail("Complete the highlighted fields.");
-    commitP(p => apply(p, draft)); setEdit(false); setTried(false); submitted(what);
+    if (fields.some(empty)) return fail("Complete the highlighted fields.");
+    if (changed.length === 0) return fail("Switch on “Change” for at least one field and enter a different value.");
+    const next = { ...value }; changed.forEach(f => { (next as Record<string, string>)[f.key] = draft[f.key].trim(); });
+    commitP(p => apply(p, next)); reset();
+    ok(`Your request to update ${changed.length} field${changed.length > 1 ? "s" : ""} (${changed.map(f => f.label).join(", ")}) has been submitted. Case number: ${caseNo()}.`, 8000);
   };
   return (
     <Card className="overflow-hidden">
-      {!edit && <HeaderAction><Btn variant="secondary" onClick={() => { setDraft(value); setEdit(true); }}><Pencil className="w-3.5 h-3.5" aria-hidden />Edit</Btn></HeaderAction>}
-      {edit ? (
-        <div className="p-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-            {fields.map(f => <div key={f.key} className={f.full ? "sm:col-span-2" : ""}>
-              {f.options
-                ? <SelectField id={"pf-" + f.key} label={f.label} value={draft[f.key]} onChange={v => setDraft({ ...draft, [f.key]: v })} options={f.options} />
-                : <TextField id={"pf-" + f.key} label={f.label} required={f.required} type={f.type} value={draft[f.key]} error={missing(f)} onChange={v => setDraft({ ...draft, [f.key]: v })} />}
-            </div>)}
+      {!edit && <HeaderAction><Btn variant="secondary" onClick={() => { setDraft(value); setChanging({}); setEdit(true); }}><Pencil className="w-3.5 h-3.5" aria-hidden />Request changes</Btn></HeaderAction>}
+      <div className="p-5 flex flex-col gap-7">
+        {edit && <p className="text-xs text-[#555] rounded-lg bg-[#f4f9fc] px-4 py-3">The left column is what UNICEF holds today. Switch on <b>Change</b> for each field you want to update. Fields you leave off stay as they are. <Lock className="inline w-3 h-3 -mt-0.5" aria-hidden /> Locked fields are managed by UNICEF.</p>}
+        {groups.map(g => (
+          <section key={g} aria-label={g}>
+            <h3 className="text-sm font-bold text-[#1a2942] mb-3">{g}</h3>
+            {edit && <div className="hidden md:grid grid-cols-2 gap-x-8 mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]"><span>Current value</span><span>New value</span></div>}
+            <div className={edit ? "flex flex-col gap-4" : "grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4"}>
+              {fields.filter(f => f.group === g).map(f => !edit ? (
+                <div key={f.key}><dt className="text-xs text-[#888] flex items-center gap-1">{f.label}{f.locked && <Lock className="w-3 h-3" aria-label="Managed by UNICEF" />}</dt><dd className="text-sm font-medium text-[#1a2942] mt-0.5 break-words">{show(f, value[f.key])}</dd></div>
+              ) : (
+                <div key={f.key} className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5">
+                  <div>
+                    <p className="text-xs font-medium text-[#1a2942] mb-1">{f.label}</p>
+                    <div className="rounded border border-[rgba(0,0,0,0.12)] bg-[#eef2f6] px-3 py-2 text-sm text-[#37495f] min-h-[38px] break-words" aria-label={`Current ${f.label}`}>{show(f, value[f.key])}</div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1 min-h-[16px]">
+                      <label htmlFor={"pf-" + f.key} className="text-xs font-medium text-[#1a2942]">New {f.label.charAt(0).toLowerCase() + f.label.slice(1)}</label>
+                      {!f.locked && (
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#0b6d96] cursor-pointer select-none">
+                          <input type="checkbox" className="accent-[#1cabe2] w-3.5 h-3.5" checked={!!changing[f.key]} onChange={e => toggle(f, e.target.checked)} aria-label={`Change ${f.label}`} />Change
+                        </label>)}
+                    </div>
+                    {f.locked ? (
+                      <div className="flex items-center gap-2 rounded border border-dashed border-[rgba(0,0,0,0.18)] px-3 py-2 text-xs text-[#6b7c8e] min-h-[38px]"><Lock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />Managed by UNICEF. Contact support to change.</div>
+                    ) : f.options ? (
+                      <select id={"pf-" + f.key} className={inputCls()} disabled={!changing[f.key]} value={draft[f.key]} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>{f.options.map(o => <option key={o}>{o}</option>)}</select>
+                    ) : (
+                      <input id={"pf-" + f.key} type={f.type || "text"} className={inputCls(tried && empty(f))} disabled={!changing[f.key]} placeholder={changing[f.key] ? "Enter new value" : "No change"}
+                        value={changing[f.key] ? draft[f.key] : ""} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })} />
+                    )}
+                    {tried && empty(f) && <p className="text-xs text-red-600 font-medium mt-1" role="alert">Enter a value or switch off Change.</p>}
+                    {changing[f.key] && !f.locked && !empty(f) && draft[f.key].trim() === value[f.key] && <p className="text-xs text-[#8a5a00] mt-1">Same as the current value.</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+        {edit && (
+          <div className="flex items-center gap-3 flex-wrap pt-1 border-t border-[rgba(0,0,0,0.07)] mt-1">
+            <Btn className="mt-4" disabled={changed.length === 0} onClick={save}>Submit request</Btn>
+            <Btn className="mt-4" variant="secondary" onClick={reset}>Cancel</Btn>
+            <span className="mt-4 text-xs text-[#555]" aria-live="polite">{changed.length === 0 ? "No fields selected yet" : `${changed.length} field${changed.length > 1 ? "s" : ""} will be updated: ${changed.map(f => f.label).join(", ")}`}</span>
           </div>
-          <div className="flex gap-3 mt-6"><Btn onClick={save}>Save changes</Btn><Btn variant="secondary" onClick={() => { setEdit(false); setTried(false); }}>Cancel</Btn></div>
-        </div>
-      ) : (
-        <dl className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          {fields.map(f => <div key={f.key} className={f.full ? "sm:col-span-2" : ""}><dt className="text-xs text-[#888]">{f.label}</dt><dd className="text-sm font-medium text-[#1a2942] mt-0.5 break-words">{f.type === "date" && value[f.key] ? fmtDate(value[f.key]) : value[f.key] || "—"}</dd></div>)}
-        </dl>
-      )}
+        )}
+      </div>
     </Card>
   );
 }
@@ -238,15 +280,21 @@ export default function ProfileSection({ name }: { name: string }) {
   if (name === "Basic Information") return (
     <FormSection<Info> key={name} what="update your basic information" value={p.info}
       apply={(pr, v) => { pr.info = v; }}
-      fields={[{ key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
-        { key: "firstName", label: "First name", required: true }, { key: "lastName", label: "Last name", required: true }, { key: "dob", label: "Date of birth", type: "date", required: true },
-        { key: "nationality", label: "Nationality", required: true }, { key: "residence", label: "Country of residence", required: true }, { key: "language", label: "Preferred language" }, { key: "taxId", label: "Tax ID", required: true }]} />
+      fields={[
+        { group: "Identification", key: "vendorId", label: "Vendor ID", locked: true }, { group: "Identification", key: "vendorName", label: "Vendor name", locked: true },
+        { group: "Identification", key: "category", label: "Contract category", locked: true }, { group: "Identification", key: "taxId", label: "Tax ID", required: true },
+        { group: "Personal details", key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { group: "Personal details", key: "firstName", label: "First name", required: true },
+        { group: "Personal details", key: "lastName", label: "Last name", required: true }, { group: "Personal details", key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
+        { group: "Personal details", key: "dob", label: "Date of birth", type: "date", required: true }, { group: "Personal details", key: "nationality", label: "Nationality", required: true },
+        { group: "Personal details", key: "residence", label: "Country of residence", required: true }, { group: "Personal details", key: "language", label: "Preferred language" }]} />
   );
   if (name === "Contact") return (
     <FormSection<ContactInfo> key={name} what="update your contact details" value={p.contact}
       apply={(pr, v) => { pr.contact = v; }}
-      fields={[{ key: "email", label: "Email", type: "email", required: true, full: true }, { key: "phone", label: "Phone", required: true }, { key: "altPhone", label: "Alternate phone" },
-        { key: "address", label: "Address", required: true, full: true }, { key: "city", label: "City", required: true }, { key: "postal", label: "Postal code" }, { key: "country", label: "Country", required: true }]} />
+      fields={[
+        { group: "Contact details", key: "email", label: "Email", type: "email", required: true }, { group: "Contact details", key: "phone", label: "Phone", required: true }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
+        { group: "Address details", key: "address", label: "Address", required: true }, { group: "Address details", key: "city", label: "City", required: true },
+        { group: "Address details", key: "postal", label: "Postal code" }, { group: "Address details", key: "country", label: "Country", required: true }]} />
   );
   if (name === "Experience") return (
     <ListSection<Exp> addLabel="Add experience" what="work experience" items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
