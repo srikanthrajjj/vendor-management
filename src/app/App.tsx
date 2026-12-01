@@ -10,6 +10,7 @@ import {
   Home, Megaphone, ClipboardList, FileSignature,
 } from "lucide-react";
 import VendorModule from "@/app/vendor";
+import ProfileSection from "@/app/vendor/Profile";
 import { actionItems, unreadCount, useVendor } from "@/app/vendor/store";
 
 const CYAN = "#1cabe2";
@@ -60,7 +61,7 @@ const navItems = [
   { id: "applications", label: "My Applications", icon: ClipboardList },
   { id: "contracts", label: "My Contracts", icon: FileSignature, children: [{ label: "Active", key: "active", live: true }, { label: "Expired", key: "expired", live: true }] },
   { id: "notifications", label: "My Notifications", icon: Bell },
-  { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: l === "Banking" })) },
+  { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: true })) },
 ];
 
 // ─── Field helper ────────────────────────────────────────────────
@@ -778,9 +779,10 @@ export default function App() {
             <div className="flex items-center gap-1.5 text-xs text-[#888] mb-5">
               <button className="hover:underline" style={{ color: CYAN }}>My Profile</button>
               <ChevronRight className="w-3 h-3" />
-              <span className="text-[#333] font-medium">Banking</span>
+              <span className="text-[#333] font-medium">{activeSubNav}</span>
             </div>
 
+            {activeSubNav !== "Banking" ? <ProfileSection name={activeSubNav} /> : (
             <div className="bg-white rounded-xl border border-[rgba(0,0,0,0.08)] overflow-hidden" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
 
               {/* Card header */}
@@ -872,6 +874,7 @@ export default function App() {
                 <p className="text-xs text-[#555]">You must have at least one active bank account at all times.</p>
               </div>
             </div>
+            )}
           </div>
         </main>
         )}
