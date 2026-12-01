@@ -8,7 +8,7 @@ type SortKey = "title" | "loc" | "deadline";
 
 export default function OpportunityList({ go }: { go: Nav }) {
   const s = useVendor();
-  const [f, setF] = useState({ num: "", kw: "", ref: "", loc: "" });
+  const [f, setF] = useState({ num: "", kw: "", loc: "" });
   const [tab, setTab] = useState<Tab>("all");
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: "deadline", dir: 1 });
   const locs = [...new Set(OPPS.map(o => o.loc))];
@@ -16,7 +16,6 @@ export default function OpportunityList({ go }: { go: Nav }) {
   const base = (o: Opp) =>
     (!f.num || o.no.toLowerCase().includes(f.num.toLowerCase().replace(/\*/g, ""))) &&
     (!f.kw || (o.title + " " + o.summary).toLowerCase().includes(f.kw.toLowerCase())) &&
-    (!f.ref || o.ref.toLowerCase().includes(f.ref.toLowerCase())) &&
     (!f.loc || o.loc === f.loc);
   const tabOk: Record<Tab, (o: Opp) => boolean> = {
     all: () => true,
@@ -42,8 +41,8 @@ export default function OpportunityList({ go }: { go: Nav }) {
       <PageHeader title="Opportunities" sub="Published tenders and advertisements you can respond to" />
       <div className="p-6 flex flex-col gap-5">
         <Card className="p-5">
-          <div role="search" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {([["num", "Number", "RFP*******"], ["kw", "Keywords", "Keywords"], ["ref", "Reference", "Reference"]] as const).map(([k, label, ph]) => (
+          <div role="search" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {([["num", "Advertisement number", "ADV*******"], ["kw", "Keywords", "Keywords"]] as const).map(([k, label, ph]) => (
               <div key={k}>
                 <label htmlFor={"f-" + k} className="block text-xs font-medium text-[#1a2942] mb-1">{label}</label>
                 <div className="relative">
@@ -65,15 +64,14 @@ export default function OpportunityList({ go }: { go: Nav }) {
         <Card>
           <PillTabs label="Opportunity views" value={tab} onChange={setTab} items={tabs.map(([k, label]) => ({ key: k, label, count: filtered.filter(tabOk[k]).length }))} />
           <div className="hidden md:grid grid-cols-[minmax(0,3fr)_1fr_1.3fr_1.3fr_24px] gap-4 px-5 py-2.5 bg-[#f8fafc] text-[11px] font-semibold text-[#999]">
-            <span>{th("title", "Tender Position")}</span><span>{th("loc", "Location")}</span><span>{th("deadline", "Deadline for Submission")}</span><span>My status</span><span />
+            <span>{th("title", "Advertisement")}</span><span>{th("loc", "Location")}</span><span>{th("deadline", "Deadline for Submission")}</span><span>My status</span><span />
           </div>
           {rows.length === 0 ? <Empty title="No opportunities match">Clear a filter or switch tab to see more.</Empty> : rows.map(o => (
             <button key={o.id} onClick={() => go("opportunities", o.id, "tender")}
               className="w-full text-left grid grid-cols-1 md:grid-cols-[minmax(0,3fr)_1fr_1.3fr_1.3fr_24px] gap-x-4 gap-y-1 items-center px-5 py-4 border-t border-[rgba(0,0,0,0.06)] hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1cabe2]">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold" style={{ color: "#0b6d96" }}>Reference: {o.ref}</p>
+                <p className="text-[11px] font-semibold" style={{ color: "#0b6d96" }}>{o.no}</p>
                 <p className="text-sm font-semibold text-[#1a2942] leading-snug">{o.title}</p>
-                <p className="text-xs text-[#888]">{o.no}</p>
               </div>
               <span className="text-sm text-[#333]">{o.loc}</span>
               <div>

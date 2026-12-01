@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Clock, FilePen, FileText, Handshake, LayoutGrid, MessageSquareWarning, Receipt } from "lucide-react";
 import heroImg from "@/assets/hero-child.png";
-import { OPPS, Opp, VENDOR, actionItems, closingSoon, countdown, fmtDate, isClosed, startResponse, statusOf, useVendor } from "./store";
+import { OPPS, Opp, VENDOR, isActiveContract, actionItems, closingSoon, countdown, fmtDate, isClosed, startResponse, statusOf, useVendor } from "./store";
 import { Btn, CYAN, Nav, StatusPill } from "./ui";
 
 const panel = "bg-white/90 rounded-2xl border border-[rgba(28,120,170,0.14)] backdrop-blur-sm";
@@ -65,14 +65,14 @@ export default function Dashboard({ go }: { go: Nav }) {
   const stats: { label: string; n: number; Icon: typeof LayoutGrid; to: string; hi?: boolean }[] = [
     { label: "Open opportunities", n: open.length, Icon: LayoutGrid, to: "opportunities", hi: true },
     { label: "My applications", n: mine.length, Icon: FileText, to: "applications" },
-    { label: "Active contracts", n: s.contracts.length, Icon: Handshake, to: "contracts" },
+    { label: "Active contracts", n: s.contracts.filter(isActiveContract).length, Icon: Handshake, to: "contracts" },
     { label: "Pending invoices", n: 0, Icon: Receipt, to: "" },
   ];
   const steps = [
     { t: "Create your vendor account", d: "", done: true, to: "" },
     { t: "Complete your profile", d: "Add company, contact and compliance details", done: false, to: "profile" },
     { t: "Browse and apply for an opportunity", d: "Find opportunities that match your expertise", done: !fresh, to: "opportunities" },
-    { t: "Submit your first application", d: "Upload your documents and send your offer", done: submitted, to: "applications" },
+    { t: "Submit your first application", d: "Upload your documents and submit", done: submitted, to: "applications" },
   ];
   const doneN = steps.filter(x => x.done).length;
 

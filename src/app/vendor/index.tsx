@@ -19,7 +19,7 @@ export default function VendorModule({ section, oppId, tab, go }: { section: str
   else if (section === "opportunities") body = o ? <OpportunityDetail o={o} tab={tab} go={go} /> : <OpportunityList go={go} />;
   else if (section === "applications") body = <MyApplications go={go} />;
   else if (section === "notifications") body = <Notifications go={go} />;
-  else if (section === "contracts") body = <Contracts />;
+  else if (section === "contracts") body = <Contracts tab={tab} />;
   else body = (
     <>
       <PageHeader title={section === "invoices" ? "My Invoices" : "My Cases"} sub="Not part of this prototype" />

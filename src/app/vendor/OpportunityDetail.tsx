@@ -6,7 +6,7 @@ import {
 import ResponseTab, { HowTo } from "./ResponseTab";
 import { Btn, Card, CardHead, Crumbs, Nav, StatusPill, CYAN, inputCls, ok, fail } from "./ui";
 
-const TABS = [["tender", "Tender"], ["response", "Response"], ["clarifications", "Clarifications"], ["history", "History"]] as const;
+const TABS = [["tender", "Advertisement"], ["response", "Response"], ["clarifications", "Clarifications"], ["history", "History"]] as const;
 
 function TenderTab({ o }: { o: Opp }) {
   return (
@@ -15,7 +15,7 @@ function TenderTab({ o }: { o: Opp }) {
         <CardHead title="Summary" />
         <p className="px-5 py-4 text-sm text-[#333] leading-relaxed max-w-[72ch]">{o.summary}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-[rgba(0,0,0,0.06)] border-t border-[rgba(0,0,0,0.06)]">
-          {([["Estimated budget", `${o.cur} ${o.budget}`], ["Tender type", o.type], ["Duration", o.duration]] as const).map(([k, v]) => (
+          {([["Estimated budget", `${o.cur} ${o.budget}`], ["Type", o.type], ["Duration", o.duration]] as const).map(([k, v]) => (
             <div key={k} className="bg-white px-5 py-3.5"><p className="text-[11px] text-[#888]">{k}</p><p className="text-sm font-semibold text-[#1a2942]">{v}</p></div>
           ))}
         </div>
@@ -120,8 +120,7 @@ export default function OpportunityDetail({ o, tab, go }: { o: Opp; tab: string;
     [<CalendarClock key="a" className="w-3.5 h-3.5" aria-hidden />, "Deadline", fmtDate(o.deadline)],
     [<Timer key="b" className="w-3.5 h-3.5" aria-hidden />, "Published", fmtDate(o.published)],
     [<Globe2 key="c" className="w-3.5 h-3.5" aria-hidden />, "Beneficiary Country/Territory", o.loc],
-    [<Hash key="d" className="w-3.5 h-3.5" aria-hidden />, "Reference", o.ref],
-    [<FileText key="e" className="w-3.5 h-3.5" aria-hidden />, "Number", o.no],
+    [<Hash key="d" className="w-3.5 h-3.5" aria-hidden />, "Advertisement", o.no],
   ];
 
   return (

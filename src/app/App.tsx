@@ -58,9 +58,9 @@ const navItems = [
   { id: "dashboard", label: "Dashboard", icon: Home },
   { id: "opportunities", label: "Opportunities", icon: Megaphone },
   { id: "applications", label: "My Applications", icon: ClipboardList },
-  { id: "contracts", label: "My Contracts", icon: FileSignature },
+  { id: "contracts", label: "My Contracts", icon: FileSignature, children: [{ label: "Active", key: "active", live: true }, { label: "Expired", key: "expired", live: true }] },
   { id: "notifications", label: "My Notifications", icon: Bell },
-  { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"] },
+  { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: l === "Banking" })) },
 ];
 
 // ─── Field helper ────────────────────────────────────────────────
@@ -594,9 +594,9 @@ export default function App() {
     setActiveNav(section); setOppId(id ?? null); setOppTab(tab ?? "tender");
   }
   const [activeSubNav, setActiveSubNav] = useState("Banking");
-  const [profileExpanded, setProfileExpanded] = useState(false);
-  // Its sub-menu opens when you land on My Profile and closes when you leave; the header toggles it.
-  useEffect(() => { setProfileExpanded(activeNav === "profile"); }, [activeNav]);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  // A sub-menu opens when you land on its section and closes when you leave; clicking the header toggles it.
+  useEffect(() => { setOpenGroup(activeNav === "profile" || activeNav === "contracts" ? activeNav : null); }, [activeNav]);
   const [banks, setBanks] = useState<BankEntry[]>(INITIAL_BANKS);
 
   const [showAddBank, setShowAddBank] = useState(false);
@@ -726,11 +726,11 @@ export default function App() {
               const Icon = item.icon;
               const isActive = activeNav === item.id;
               const hasChildren = !!item.children;
-              const isExpanded = hasChildren && profileExpanded;
+              const isExpanded = hasChildren && openGroup === item.id;
               return (
                 <div key={item.id}>
                   {item.id === "profile" && <div className="my-2 mx-6 border-t border-[rgba(0,0,0,0.08)]" />}
-                  <button onClick={() => { if (hasChildren && isActive) setProfileExpanded(p => !p); else go(item.id); }}
+                  <button onClick={() => { if (hasChildren && isActive) setOpenGroup(g => (g === item.id ? null : item.id)); else go(item.id); }}
                     className="mx-3 w-[calc(100%-1.5rem)] rounded-xl flex items-center gap-3 px-3.5 py-2.5 text-left transition-colors text-sm hover:bg-[#f1f7fb]"
                     style={{ color: isActive ? "#0b5878" : "#3a4a5c", fontWeight: isActive ? 600 : 500, backgroundColor: isActive ? "#e1f0fa" : undefined }}>
                     <Icon className="w-[18px] h-[18px] flex-shrink-0" style={{ color: isActive ? CYAN : "#6b7c8e" }} />
@@ -741,18 +741,17 @@ export default function App() {
                   {hasChildren && isExpanded && (
                     <ul className="pb-1 pt-0.5">
                       {item.children!.map(child => {
-                        const live = child === "Banking";
-                        const isChildActive = live && activeSubNav === child;
-                        return live ? (
-                          <li key={child}>
-                            <button onClick={() => { setActiveNav(item.id); setActiveSubNav(child); }}
+                        const isChildActive = child.live && (item.id === "contracts" ? (oppTab === "expired" ? "expired" : "active") === child.key : activeSubNav === child.key);
+                        return child.live ? (
+                          <li key={child.key}>
+                            <button onClick={() => { if (item.id === "contracts") go("contracts", null, child.key); else { setActiveNav(item.id); setActiveSubNav(child.key); } }}
                               className="mx-3 w-[calc(100%-1.5rem)] text-left text-[13px] rounded-lg pl-[3.1rem] pr-3 py-2 transition-colors hover:bg-[#f1f7fb]"
                               style={{ color: isChildActive ? "#0b5878" : "#3a4a5c", fontWeight: isChildActive ? 600 : 500, backgroundColor: isChildActive ? "#e1f0fa" : undefined }}>
-                              {child}
+                              {child.label}
                             </button>
                           </li>
                         ) : (
-                          <li key={child} className="mx-3 text-[13px] pl-[3.1rem] pr-3 py-2 text-[#8a97a6] cursor-default select-none">{child}</li>
+                          <li key={child.key} className="mx-3 text-[13px] pl-[3.1rem] pr-3 py-2 text-[#8a97a6] cursor-default select-none">{child.label}</li>
                         );
                       })}
                     </ul>

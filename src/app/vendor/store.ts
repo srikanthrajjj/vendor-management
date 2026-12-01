@@ -8,20 +8,20 @@ export type RespStatus = Exclude<Status, "Available" | "Closed">;
 
 export type DocDef = { label: string; mandatory: boolean; hint: string; profileFile?: string };
 export type Opp = {
-  id: string; no: string; title: string; ref: string; loc: string;
+  id: string; no: string; title: string; loc: string;
   cur: string; budget: string; type: string; duration: string; summary: string;
   docs: string[]; deadline: Date; published: Date;
 };
 export type Comment = { id: string; by: "vendor" | "hm"; text: string; at: string; file?: string };
 export type FileMeta = { name: string; size: number; at: string };
 export type Resp = {
-  status: RespStatus; price: string; currency: string; validity: string; period: string; note: string;
+  status: RespStatus;
   docs: Record<string, FileMeta>; submittedAt: string | null; ref: string | null; replyBy: string | null;
   comments: Comment[]; history: { at: string; text: string }[];
 };
 export type Note = { id: string; at: string; text: string; opp: string; tab: "response" | "clarifications" | "tender"; read: boolean };
-export type Contract = { no: string; opp: string; value: number; cur: string; start: string };
-export type State = { v: 2; resp: Record<string, Resp>; notes: Note[]; contracts: Contract[]; pre: Record<string, Comment[]> };
+export type Contract = { po: string; start: string; end: string };
+export type State = { v: 3; resp: Record<string, Resp>; notes: Note[]; contracts: Contract[]; pre: Record<string, Comment[]> };
 
 /* ───────── Reference data ───────── */
 export const DOCS: Record<string, DocDef> = {
@@ -36,26 +36,25 @@ export const DOCS: Record<string, DocDef> = {
 export const CRITERIA: [string, number][] = [
   ["Technical compliance", 40], ["Price competitiveness", 30], ["Relevant experience", 20], ["Delivery timeline", 10],
 ];
-export const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AED"];
-export const VENDOR = { name: "Smile Ventures", company: "Smile Ventures Pvt Ltd", id: "V-100482" };
+export const VENDOR = { name: "Shirin Haghi", company: "Smile Ventures Pvt Ltd", id: "V-100482" };
 
 const DAY = 864e5;
 export function addDays(n: number) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; }
 
 const RAW = [
-  { id: "rfp0001115", no: "RFP0001115", title: "Procurement and Deployment of Enterprise Document Management System (EDMS)", ref: "PRC0001022", loc: "USA", pub: -9, due: 14, cur: "INR", budget: "1,20,00,000", type: "Open Tender", duration: "12 Months (Implementation) + 3 Years Annual Maintenance & Support (AMC)",
+  { id: "adv0001115", no: "ADV0001115", title: "Procurement and Deployment of Enterprise Document Management System (EDMS)", loc: "USA", pub: -9, due: 14, cur: "INR", budget: "1,20,00,000", type: "Open Tender", duration: "12 Months (Implementation) + 3 Years Annual Maintenance & Support (AMC)",
     summary: "This procurement seeks proposals from qualified technology vendors for the supply, implementation, configuration, and ongoing support of an Enterprise Document Management System (EDMS). The solution will provide secure document storage, version control, workflow automation, electronic approvals, advanced search capabilities, and seamless integration with existing enterprise applications. The objective is to improve operational efficiency, ensure regulatory compliance, strengthen information security, and enable centralized management of digital documents across the organization.",
     docs: ["tech", "fin", "reg", "tax", "coc", "ref"] },
-  { id: "rfp0001121", no: "RFP0001121", title: "Procurement of Mobile Legal Support Units", ref: "PRC0001018", loc: "USA", pub: -20, due: 5, cur: "USD", budget: "2,600,000", type: "Open Tender", duration: "9 Months delivery + 2 Years warranty",
+  { id: "adv0001121", no: "ADV0001121", title: "Procurement of Mobile Legal Support Units", loc: "USA", pub: -20, due: 5, cur: "USD", budget: "2,600,000", type: "Open Tender", duration: "9 Months delivery + 2 Years warranty",
     summary: "Supply of fully fitted mobile units that bring legal aid and child-protection case support to remote communities, including vehicle, onboard communications equipment, and operator training.",
     docs: ["tech", "fin", "reg", "tax", "coc", "cert"] },
-  { id: "rfp0001123", no: "RFP0001123", title: "Supply of Water Purification and Sanitation Equipment", ref: "PRC0001024", loc: "AFG", pub: -14, due: 35, cur: "USD", budget: "1,850,000", type: "Restricted Tender", duration: "6 Months delivery + installation",
+  { id: "adv0001123", no: "ADV0001123", title: "Supply of Water Purification and Sanitation Equipment", loc: "AFG", pub: -14, due: 35, cur: "USD", budget: "1,850,000", type: "Restricted Tender", duration: "6 Months delivery + installation",
     summary: "Supply, delivery and commissioning of water purification units, hand-washing stations and sanitation kits for schools and health facilities, with spare parts and user training.",
     docs: ["tech", "fin", "reg", "tax", "coc", "cert"] },
-  { id: "rfp0001119", no: "RFP0001119", title: "Procurement of ICT Equipment for Digital Learning Centers", ref: "PRC0001015", loc: "USA", pub: -6, due: 60, cur: "USD", budget: "940,000", type: "Open Tender", duration: "4 Months delivery + 3 Years warranty",
+  { id: "adv0001119", no: "ADV0001119", title: "Procurement of ICT Equipment for Digital Learning Centers", loc: "USA", pub: -6, due: 60, cur: "USD", budget: "940,000", type: "Open Tender", duration: "4 Months delivery + 3 Years warranty",
     summary: "Laptops, tablets, networking gear and charging carts for digital learning centers, including configuration, asset tagging and a three-year onsite warranty.",
     docs: ["tech", "fin", "reg", "tax", "coc", "ref"] },
-  { id: "rfp0001122", no: "RFP0001122", title: "Supply and Delivery of Medical Equipment for Primary Health Centres", ref: "PRC0001021", loc: "South Africa", pub: -11, due: 21, cur: "USD", budget: "3,200,000", type: "Open Tender", duration: "8 Months delivery + 12 Months service",
+  { id: "adv0001122", no: "ADV0001122", title: "Supply and Delivery of Medical Equipment for Primary Health Centres", loc: "South Africa", pub: -11, due: 21, cur: "USD", budget: "3,200,000", type: "Open Tender", duration: "8 Months delivery + 12 Months service",
     summary: "Supply and delivery of diagnostic and maternal-health equipment for primary health centres, including installation, calibration and biomedical technician training.",
     docs: ["tech", "fin", "reg", "tax", "coc", "cert"] },
 ];
@@ -65,36 +64,41 @@ export const oppById = (id: string | null | undefined) => OPPS.find(o => o.id ==
 /* ───────── Seed ───────── */
 const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
 const ahead = (d: number) => new Date(Date.now() + d * DAY).toISOString();
+function seedContracts(): Contract[] {
+  const c = (po: string, from: number, to: number): Contract => ({ po, start: addDays(from).toISOString(), end: addDays(to).toISOString() });
+  return [
+    c("0043470738", -62, 30), c("0043468641", -90, 30), c("0043463236", -165, 30), c("0043461864", -183, 30),
+    c("0043390112", -640, -170), c("0043377521", -520, -210), c("0043351098", -700, -335),
+  ];
+}
 function seed(sample = false): State {
   const f = (name: string, size: number, d: number): FileMeta => ({ name, size, at: ago(d) });
-  if (!sample) return { v: 2, contracts: [], pre: {}, resp: {}, notes: [] };
+  if (!sample) return { v: 3, contracts: seedContracts(), pre: {}, resp: {}, notes: [] };
   return {
-    v: 2, contracts: [], pre: {},
+    v: 3, contracts: seedContracts(), pre: {},
     resp: {
-      rfp0001121: {
-        status: "Under Review", price: "2450000", currency: "USD", validity: "90", period: "16 weeks",
-        note: "Fully equipped units on a certified chassis, with 24 months onsite service and operator training included.",
+      adv0001121: {
+        status: "Under Review",
         docs: { tech: f("Technical-Proposal-MLSU.pdf", 2400000, 6), fin: f("Financial-Proposal-MLSU.xlsx", 310000, 6), reg: f("Company-Registration-Certificate.pdf", 480000, 6), tax: f("Tax-Compliance-Certificate.pdf", 520000, 6), coc: f("Code-of-Conduct-signed.pdf", 210000, 6) },
         submittedAt: ago(6), ref: "RSP482913", replyBy: null, comments: [],
         history: [{ at: ago(7), text: "Response started" }, { at: ago(6), text: "Response submitted (RSP482913)" }, { at: ago(4), text: "Status changed to Under Review" }],
       },
-      rfp0001123: {
-        status: "Need Clarification", price: "1790000", currency: "USD", validity: "120", period: "5 months",
-        note: "Modular purification units with a local installation partner in Kabul.",
+      adv0001123: {
+        status: "Need Clarification",
         docs: { tech: f("WASH-Technical-Proposal.pdf", 3100000, 9), fin: f("WASH-Price-Schedule.pdf", 260000, 9), reg: f("Company-Registration-Certificate.pdf", 480000, 9), tax: f("Tax-Compliance-Certificate.pdf", 520000, 9), coc: f("Code-of-Conduct-signed.pdf", 210000, 9) },
         submittedAt: ago(9), ref: "RSP307744", replyBy: ahead(5),
         comments: [{ id: "c1", by: "hm", at: ago(1), text: "Please upload your NSF/WHO certification for the filtration units and confirm the installation timeline for remote districts." }],
         history: [{ at: ago(10), text: "Response started" }, { at: ago(9), text: "Response submitted (RSP307744)" }, { at: ago(5), text: "Status changed to Under Review" }, { at: ago(1), text: "Hiring Manager requested clarification" }],
       },
     },
-    notes: [{ id: "n1", at: ago(1), text: "Clarification requested on RFP0001123", opp: "rfp0001123", tab: "clarifications", read: false }],
+    notes: [{ id: "n1", at: ago(1), text: "Clarification requested on ADV0001123", opp: "adv0001123", tab: "clarifications", read: false }],
   };
 }
 
 /* ───────── Store ───────── */
-const KEY = "vendor-portal-v3";
+const KEY = "vendor-portal-v4";
 function load(): State {
-  try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 2) return p; } } catch { /* ignore */ }
+  try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 3) return p; } } catch { /* ignore */ }
   return seed();
 }
 let state: State = load();
@@ -124,16 +128,14 @@ export const fmtSize = (n: number) => (n > 1048576 ? (n / 1048576).toFixed(1) + 
 export const money = (n: string | number) => Number(n).toLocaleString("en-US");
 export const unreadCount = (s: State) => s.notes.filter(n => !n.read).length;
 
-export type Check = { key: string; label: string; ok: boolean; step: 1 | 2 };
+export type Check = { key: string; label: string; ok: boolean };
 export function checklist(o: Opp, r: Resp): Check[] {
-  const c: Check[] = [
-    { key: "price", label: "Offered price entered", ok: Number(r.price) > 0, step: 1 },
-    { key: "validity", label: "Offer validity entered", ok: Number(r.validity) > 0, step: 1 },
-    { key: "note", label: "Cover note written", ok: r.note.trim().length > 0, step: 1 },
-  ];
-  o.docs.filter(d => DOCS[d].mandatory).forEach(d => c.push({ key: d, label: `${DOCS[d].label} attached`, ok: !!r.docs[d], step: 2 }));
-  return c;
+  return o.docs.filter(d => DOCS[d].mandatory).map(d => ({ key: d, label: `${DOCS[d].label} attached`, ok: !!r.docs[d] }));
 }
+
+/* Contracts */
+export const isActiveContract = (c: Contract) => new Date(c.end).getTime() >= addDays(0).getTime();
+export const fmtIso = (d: string) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 
 export type ActionItem = { kind: "clarify" | "draft" | "closing"; oppId: string; title: string; detail: string; cta: string; tab: "response" | "clarifications" | "tender" };
 export function actionItems(s: State): ActionItem[] {
@@ -155,15 +157,11 @@ const note = (s: State, opp: string, text: string, tab: Note["tab"]) =>
 export function startResponse(id: string) {
   commit(s => {
     if (s.resp[id]) return;
-    const o = oppById(id)!;
     const pre = s.pre[id] || [];
-    s.resp[id] = { status: "Draft", price: "", currency: o.cur === "INR" ? "INR" : "USD", validity: "90", period: "", note: "", docs: {}, submittedAt: null, ref: null, replyBy: null, comments: pre, history: [] };
+    s.resp[id] = { status: "Draft", docs: {}, submittedAt: null, ref: null, replyBy: null, comments: pre, history: [] };
     delete s.pre[id];
     hist(s.resp[id], "Response started");
   });
-}
-export function updateResp(id: string, patch: Partial<Pick<Resp, "price" | "currency" | "validity" | "period" | "note">>) {
-  commit(s => { if (canEdit(s.resp[id])) Object.assign(s.resp[id], patch); });
 }
 export function saveDraft(id: string) { commit(s => { if (s.resp[id]) hist(s.resp[id], "Draft saved"); }); }
 export function setDoc(id: string, d: string, meta: { name: string; size: number }) {
@@ -193,18 +191,3 @@ export function addComment(id: string, text: string, file?: string) {
   });
 }
 export function markAllRead() { commit(s => s.notes.forEach(n => (n.read = true))); }
-export function resetDemo(sample = false) { commit(s => { Object.assign(s, seed(sample)); }); }
-
-/* Hiring Manager simulation */
-export type HMAction = "review" | "clarify" | "comment" | "award" | "reject";
-export function hmAct(id: string, what: HMAction, msg: string) {
-  commit(s => {
-    const r = s.resp[id], o = oppById(id)!; if (!r || r.status === "Draft") return;
-    const c = (text: string): Comment => ({ id: Math.random().toString(36).slice(2), by: "hm", text, at: new Date().toISOString() });
-    if (what === "review") { r.status = "Under Review"; hist(r, "Status changed to Under Review"); note(s, id, `${o.no} is now under review`, "response"); }
-    if (what === "clarify") { r.status = "Need Clarification"; r.replyBy = ahead(7); r.comments.push(c(msg.trim() || "Please clarify your delivery timeline and warranty terms.")); hist(r, "Hiring Manager requested clarification"); note(s, id, `Clarification requested on ${o.no}`, "clarifications"); }
-    if (what === "comment" && msg.trim()) { r.comments.push(c(msg.trim())); hist(r, "Hiring Manager commented"); note(s, id, `New comment from Hiring Manager on ${o.no}`, "clarifications"); }
-    if (what === "award") { r.status = "Awarded"; const no = "CON-" + (2026101 + s.contracts.length); s.contracts.push({ no, opp: id, value: Number(r.price) || 0, cur: r.currency, start: new Date().toISOString() }); hist(r, `Awarded. Contract ${no} created`); note(s, id, `${o.no} was awarded to you (contract ${no})`, "response"); }
-    if (what === "reject") { r.status = "Not Awarded"; hist(r, "Status changed to Not Awarded"); note(s, id, `${o.no} was not awarded to your proposal`, "response"); }
-  });
-}
