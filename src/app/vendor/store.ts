@@ -66,10 +66,14 @@ const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
 const ahead = (d: number) => new Date(Date.now() + d * DAY).toISOString();
 function seedContracts(): Contract[] {
   const c = (po: string, from: number, to: number): Contract => ({ po, start: addDays(from).toISOString(), end: addDays(to).toISOString() });
-  return [
+  const list = [
     c("0043470738", -62, 24), c("0043468641", -90, 75), c("0043463236", -165, 140), c("0043461864", -183, 210),
     c("0043390112", -640, -170), c("0043377521", -520, -210), c("0043351098", -700, -335),
   ];
+  // Extra deterministic sample rows so the lists run past one page (26 more active, 22 more expired).
+  for (let i = 0; i < 26; i++) list.push(c(`00434${String(10000 + i * 3719).slice(-5)}`, -(60 + ((i * 37) % 300)), 8 + ((i * 29) % 330)));
+  for (let i = 0; i < 22; i++) { const end = -(12 + ((i * 41) % 600)); list.push(c(`00432${String(20000 + i * 4231).slice(-5)}`, end - (120 + ((i * 53) % 400)), end)); }
+  return list;
 }
 function seed(sample = false): State {
   const f = (name: string, size: number, d: number): FileMeta => ({ name, size, at: ago(d) });
@@ -96,7 +100,7 @@ function seed(sample = false): State {
 }
 
 /* ───────── Store ───────── */
-const KEY = "vendor-portal-v5";
+const KEY = "vendor-portal-v6";
 function load(): State {
   try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 3) return p; } } catch { /* ignore */ }
   return seed();
