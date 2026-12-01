@@ -70,15 +70,15 @@ export function HeaderAction({ children }: { children: ReactNode }) {
   return el ? createPortal(children, el) : null;
 }
 
-function Modal({ title, onClose, onSave, children, saveLabel = "Save" }: { title: string; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string }) {
+function Modal({ title, onClose, onSave, children, saveLabel = "Save", saveDisabled = false, wide = false }: { title: string; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string; saveDisabled?: boolean; wide?: boolean }) {
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ backgroundColor: "rgba(0,0,0,0.45)" }} onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-xl shadow-2xl w-[560px] max-w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label={title} className={`bg-white rounded-xl shadow-2xl ${wide ? "w-[720px]" : "w-[560px]"} max-w-full max-h-[90vh] flex flex-col overflow-hidden`}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[rgba(0,0,0,0.08)]"><h2 className="text-base font-bold text-[#1a2942]">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg hover:bg-[#f0f4f8] text-[#888]"><X className="w-4 h-4" /></button></div>
         <div className="px-6 py-5 overflow-y-auto no-scrollbar flex flex-col gap-4">{children}</div>
-        <div className="flex justify-end gap-3 px-6 py-4 border-t border-[rgba(0,0,0,0.08)] bg-[#fafbfc]"><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn onClick={onSave}>{saveLabel}</Btn></div>
+        <div className="flex justify-end gap-3 px-6 py-4 border-t border-[rgba(0,0,0,0.08)] bg-[#fafbfc]"><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn disabled={saveDisabled} onClick={onSave}>{saveLabel}</Btn></div>
       </div>
     </div>
   );
@@ -95,79 +95,118 @@ function SelectField({ id, label, value, onChange, options }: { id: string; labe
   return <Field label={label} htmlFor={id}><select id={id} className={inputCls()} value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option key={o}>{o}</option>)}</select></Field>;
 }
 
-/* ───────── Basic Information / Contact: current value beside a new value ─────────
-   Each editable field has a "Change" switch. Only switched-on fields that differ from the current value are submitted;
-   locked fields are managed by UNICEF and have no new-value input. */
-type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; required?: boolean; options?: string[]; locked?: boolean };
+/* ───────── Basic Information / Contact: master-data change request ─────────
+   Left: what UNICEF holds today (read-only). Right: type a new value only where something changes; a blank box means "no change".
+   Locked fields are managed by UNICEF. Sensitive fields (name, date of birth, tax ID) need a supporting document.
+   Nothing is sent until the change summary has been reviewed. */
+type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; options?: string[]; locked?: boolean; proof?: boolean };
 function FormSection<T extends Record<string, string>>({ what, value, fields, apply }: { what: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
   const [edit, setEdit] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const [changing, setChanging] = useState<Record<string, boolean>>({});
-  const [tried, setTried] = useState(false);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [review, setReview] = useState(false);
+  const [reason, setReason] = useState("");
+  const [proof, setProof] = useState<string | null>(null);
+  const proofInput = useRef<HTMLInputElement>(null);
   const groups = [...new Set(fields.map(f => f.group))];
   const show = (f: FieldDef<T>, v: string) => (f.type === "date" && v ? fmtDate(v) : v || "—");
-  const empty = (f: FieldDef<T>) => !!changing[f.key] && f.required && !draft[f.key].trim();
-  const changed = fields.filter(f => !f.locked && changing[f.key] && draft[f.key].trim() !== value[f.key]);
-  const reset = () => { setEdit(false); setTried(false); setChanging({}); };
-  const toggle = (f: FieldDef<T>, on: boolean) => { setChanging(c => ({ ...c, [f.key]: on })); if (!on) setDraft(d => ({ ...d, [f.key]: value[f.key] })); };
-  const save = () => {
-    setTried(true);
-    if (fields.some(empty)) return fail("Complete the highlighted fields.");
-    if (changed.length === 0) return fail("Switch on “Change” for at least one field and enter a different value.");
-    const next = { ...value }; changed.forEach(f => { (next as Record<string, string>)[f.key] = draft[f.key].trim(); });
-    commitP(p => apply(p, next)); reset();
-    ok(`Your request to update ${changed.length} field${changed.length > 1 ? "s" : ""} (${changed.map(f => f.label).join(", ")}) has been submitted. Case number: ${caseNo()}.`, 8000);
+  const val = (f: FieldDef<T>) => (draft[f.key] ?? "").trim();
+  const changed = fields.filter(f => !f.locked && val(f) && val(f) !== value[f.key]);
+  const needsProof = changed.some(f => f.proof);
+  const reset = () => { setEdit(false); setReview(false); setDraft({}); setReason(""); setProof(null); };
+  const pickProof = (f?: File) => {
+    if (!f) return;
+    if (f.size > 10 * 1048576) return fail("File is larger than 10 MB");
+    if (!/\.(pdf|docx?|png|jpe?g)$/i.test(f.name)) return fail("Unsupported file type. Use PDF, Word or an image.");
+    setProof(f.name);
   };
+  const submit = () => {
+    const next = { ...value }; changed.forEach(f => { (next as Record<string, string>)[f.key] = val(f); });
+    commitP(p => apply(p, next));
+    const names = changed.map(f => f.label).join(", "), n = changed.length;
+    reset(); ok(`Your request to update ${n} field${n > 1 ? "s" : ""} (${names}) has been submitted. Case number: ${caseNo()}.`, 8000);
+  };
+  const setField = (f: FieldDef<T>, v: string) => setDraft(d => ({ ...d, [f.key]: v }));
   return (
     <Card className="overflow-hidden">
-      {!edit && <HeaderAction><Btn variant="secondary" onClick={() => { setDraft(value); setChanging({}); setEdit(true); }}><Pencil className="w-3.5 h-3.5" aria-hidden />Request changes</Btn></HeaderAction>}
+      {!edit && <HeaderAction><Btn variant="secondary" onClick={() => { setDraft({}); setEdit(true); }}><Pencil className="w-3.5 h-3.5" aria-hidden />Request changes</Btn></HeaderAction>}
       <div className="p-5 flex flex-col gap-7">
-        {edit && <p className="text-xs text-[#555] rounded-lg bg-[#f4f9fc] px-4 py-3">The left column is what UNICEF holds today. Switch on <b>Change</b> for each field you want to update. Fields you leave off stay as they are. <Lock className="inline w-3 h-3 -mt-0.5" aria-hidden /> Locked fields are managed by UNICEF.</p>}
+        {edit && <p className="text-xs text-[#555] rounded-lg bg-[#f4f9fc] px-4 py-3">Enter a new value only where something has changed. Leave a box empty to keep the current value. <Lock className="inline w-3 h-3 -mt-0.5" aria-hidden /> Locked fields are managed by UNICEF.</p>}
         {groups.map(g => (
           <section key={g} aria-label={g}>
             <h3 className="text-sm font-bold text-[#1a2942] mb-3">{g}</h3>
-            {edit && <div className="hidden md:grid grid-cols-2 gap-x-8 mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]"><span>Current value</span><span>New value</span></div>}
-            <div className={edit ? "flex flex-col gap-4" : "grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4"}>
-              {fields.filter(f => f.group === g).map(f => !edit ? (
-                <div key={f.key}><dt className="text-xs text-[#888] flex items-center gap-1">{f.label}{f.locked && <Lock className="w-3 h-3" aria-label="Managed by UNICEF" />}</dt><dd className="text-sm font-medium text-[#1a2942] mt-0.5 break-words">{show(f, value[f.key])}</dd></div>
-              ) : (
-                <div key={f.key} className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5">
-                  <div>
-                    <p className="text-xs font-medium text-[#1a2942] mb-1">{f.label}</p>
-                    <div className="rounded border border-[rgba(0,0,0,0.12)] bg-[#eef2f6] px-3 py-2 text-sm text-[#37495f] min-h-[38px] break-words" aria-label={`Current ${f.label}`}>{show(f, value[f.key])}</div>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                      <label htmlFor={"pf-" + f.key} className="text-xs font-medium text-[#1a2942]">New {f.label.charAt(0).toLowerCase() + f.label.slice(1)}</label>
-                      {!f.locked && (
-                        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#0b6d96] cursor-pointer select-none">
-                          <input type="checkbox" className="accent-[#1cabe2] w-3.5 h-3.5" checked={!!changing[f.key]} onChange={e => toggle(f, e.target.checked)} aria-label={`Change ${f.label}`} />Change
-                        </label>)}
+            {edit && <div className="hidden md:grid grid-cols-2 gap-x-8 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]"><span>Current value</span><span>New value</span></div>}
+            <div className={edit ? "flex flex-col gap-3.5" : "grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4"}>
+              {fields.filter(f => f.group === g).map(f => {
+                if (!edit) return <div key={f.key}><dt className="text-xs text-[#888] flex items-center gap-1">{f.label}{f.locked && <Lock className="w-3 h-3" aria-label="Managed by UNICEF" />}</dt><dd className="text-sm font-medium text-[#1a2942] mt-0.5 break-words">{show(f, value[f.key])}</dd></div>;
+                const isChanged = changed.includes(f), same = !f.locked && val(f) && val(f) === value[f.key];
+                return (
+                  <div key={f.key}>
+                    <label htmlFor={"pf-" + f.key} className="text-xs font-medium text-[#1a2942] flex items-center gap-2 mb-1">{f.label}
+                      {f.proof && !f.locked && <span className="text-[10px] font-semibold text-[#8a5a00] bg-[#fff4cf] rounded-full px-2 py-0.5">Needs proof</span>}
+                      {isChanged && <span className="text-[10px] font-semibold text-[#0b5878] bg-[#e1f0fa] rounded-full px-2 py-0.5">Will change</span>}
+                    </label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5">
+                      <div className="rounded border border-[rgba(0,0,0,0.12)] bg-[#eef2f6] px-3 py-2 text-sm text-[#37495f] min-h-[38px] break-words" aria-label={`Current ${f.label}`}>{show(f, value[f.key])}</div>
+                      {f.locked ? (
+                        <div className="flex items-center gap-2 rounded border border-dashed border-[rgba(0,0,0,0.18)] px-3 py-2 text-xs text-[#6b7c8e] min-h-[38px]"><Lock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />Managed by UNICEF. Contact support to change.</div>
+                      ) : (
+                        <div>
+                          <div className="relative">
+                            {f.options ? (
+                              <select id={"pf-" + f.key} className={inputCls() + (isChanged ? " !border-[#1cabe2] !bg-[#f4fbff]" : "")} value={draft[f.key] ?? ""} onChange={e => setField(f, e.target.value)}>
+                                <option value="">No change</option>{f.options.map(o => <option key={o}>{o}</option>)}
+                              </select>
+                            ) : (
+                              <input id={"pf-" + f.key} type={f.type || "text"} className={inputCls() + (isChanged ? " !border-[#1cabe2] !bg-[#f4fbff]" : "") + (draft[f.key] && f.type !== "date" ? " pr-9" : "")}
+                                placeholder="Enter new value" value={draft[f.key] ?? ""} onChange={e => setField(f, e.target.value)} />
+                            )}
+                            {draft[f.key] && f.type !== "date" && !f.options && (
+                              <button type="button" aria-label={`Clear new ${f.label}`} onClick={() => setField(f, "")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-[#888] hover:bg-[#e8eff7]"><X className="w-3.5 h-3.5" /></button>)}
+                          </div>
+                          {same && <p className="text-xs text-[#8a5a00] mt-1">Same as the current value, so nothing will change.</p>}
+                        </div>
+                      )}
                     </div>
-                    {f.locked ? (
-                      <div className="flex items-center gap-2 rounded border border-dashed border-[rgba(0,0,0,0.18)] px-3 py-2 text-xs text-[#6b7c8e] min-h-[38px]"><Lock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />Managed by UNICEF. Contact support to change.</div>
-                    ) : f.options ? (
-                      <select id={"pf-" + f.key} className={inputCls()} disabled={!changing[f.key]} value={draft[f.key]} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>{f.options.map(o => <option key={o}>{o}</option>)}</select>
-                    ) : (
-                      <input id={"pf-" + f.key} type={f.type || "text"} className={inputCls(tried && empty(f))} disabled={!changing[f.key]} placeholder={changing[f.key] ? "Enter new value" : "No change"}
-                        value={changing[f.key] ? draft[f.key] : ""} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })} />
-                    )}
-                    {tried && empty(f) && <p className="text-xs text-red-600 font-medium mt-1" role="alert">Enter a value or switch off Change.</p>}
-                    {changing[f.key] && !f.locked && !empty(f) && draft[f.key].trim() === value[f.key] && <p className="text-xs text-[#8a5a00] mt-1">Same as the current value.</p>}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         ))}
         {edit && (
-          <div className="flex items-center gap-3 flex-wrap pt-1 border-t border-[rgba(0,0,0,0.07)] mt-1">
-            <Btn className="mt-4" disabled={changed.length === 0} onClick={save}>Submit request</Btn>
-            <Btn className="mt-4" variant="secondary" onClick={reset}>Cancel</Btn>
-            <span className="mt-4 text-xs text-[#555]" aria-live="polite">{changed.length === 0 ? "No fields selected yet" : `${changed.length} field${changed.length > 1 ? "s" : ""} will be updated: ${changed.map(f => f.label).join(", ")}`}</span>
+          <div className="flex items-center gap-3 flex-wrap pt-4 border-t border-[rgba(0,0,0,0.07)]">
+            <Btn disabled={changed.length === 0} onClick={() => setReview(true)}>Review changes{changed.length > 0 ? ` (${changed.length})` : ""}</Btn>
+            <Btn variant="secondary" onClick={reset}>Cancel</Btn>
+            <span className="text-xs text-[#555]" aria-live="polite">{changed.length === 0 ? "Nothing changed yet" : `${changed.length} field${changed.length > 1 ? "s" : ""} changed: ${changed.map(f => f.label).join(", ")}`}</span>
           </div>
         )}
       </div>
+
+      {review && (
+        <Modal wide title="Review your change request" saveLabel="Submit request" saveDisabled={needsProof && !proof} onClose={() => setReview(false)} onSave={submit}>
+          <div className="overflow-x-auto no-scrollbar rounded-lg border border-[rgba(0,0,0,0.1)]">
+            <table className="w-full text-sm">
+              <thead><tr className="bg-[#f8fafc] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]"><th className="text-left px-4 py-2.5">Field</th><th className="text-left px-4 py-2.5">Current</th><th className="text-left px-4 py-2.5">New</th></tr></thead>
+              <tbody>{changed.map(f => (
+                <tr key={f.key} className="border-t border-[rgba(0,0,0,0.07)]"><td className="px-4 py-2.5 font-semibold text-[#1a2942]">{f.label}</td>
+                  <td className="px-4 py-2.5 text-[#6b7c8e] line-through decoration-[#b6c3d0]">{show(f, value[f.key])}</td><td className="px-4 py-2.5 font-semibold text-[#0b5878]">{show(f, val(f))}</td></tr>))}</tbody>
+            </table>
+          </div>
+          {needsProof && (
+            <div className="rounded-lg border border-[#f1de9b] bg-[#fffaea] px-4 py-3">
+              <p className="text-xs font-semibold text-[#7a5200]">Supporting document required</p>
+              <p className="text-xs text-[#7a5200] mt-0.5">Changes to {changed.filter(f => f.proof).map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(", ")} must be backed by an official document, for example a passport, national ID or tax certificate.</p>
+              <div className="flex items-center gap-3 mt-2.5 flex-wrap">
+                <input ref={proofInput} type="file" className="sr-only" id="chg-proof" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={e => { pickProof(e.target.files?.[0]); e.target.value = ""; }} />
+                <Btn size="sm" variant="secondary" onClick={() => proofInput.current?.click()}><Upload className="w-3 h-3" aria-hidden />{proof ? "Replace document" : "Attach document"}</Btn>
+                {proof ? <span className="text-xs text-[#1a2942] font-medium break-all flex items-center gap-1"><FileText className="w-3.5 h-3.5 text-[#1cabe2]" aria-hidden />{proof}</span> : <span className="text-xs text-[#7a5200]">Required to submit</span>}
+              </div>
+            </div>
+          )}
+          <Field label="Reason for the change (optional)" htmlFor="chg-reason"><textarea id="chg-reason" rows={3} className={inputCls() + " resize-y"} value={reason} onChange={e => setReason(e.target.value)} placeholder="Helps the reviewer approve the request faster." /></Field>
+          <p className="text-xs text-[#6b7c8e]">Your request is sent to UNICEF for verification. You will receive a case number, and the updated details apply once the request is approved.</p>
+        </Modal>
+      )}
     </Card>
   );
 }
@@ -282,19 +321,19 @@ export default function ProfileSection({ name }: { name: string }) {
       apply={(pr, v) => { pr.info = v; }}
       fields={[
         { group: "Identification", key: "vendorId", label: "Vendor ID", locked: true }, { group: "Identification", key: "vendorName", label: "Vendor name", locked: true },
-        { group: "Identification", key: "category", label: "Contract category", locked: true }, { group: "Identification", key: "taxId", label: "Tax ID", required: true },
-        { group: "Personal details", key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { group: "Personal details", key: "firstName", label: "First name", required: true },
-        { group: "Personal details", key: "lastName", label: "Last name", required: true }, { group: "Personal details", key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
-        { group: "Personal details", key: "dob", label: "Date of birth", type: "date", required: true }, { group: "Personal details", key: "nationality", label: "Nationality", required: true },
-        { group: "Personal details", key: "residence", label: "Country of residence", required: true }, { group: "Personal details", key: "language", label: "Preferred language" }]} />
+        { group: "Identification", key: "category", label: "Contract category", locked: true }, { group: "Identification", key: "taxId", label: "Tax ID", proof: true },
+        { group: "Personal details", key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { group: "Personal details", key: "firstName", label: "First name", proof: true },
+        { group: "Personal details", key: "lastName", label: "Last name", proof: true }, { group: "Personal details", key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
+        { group: "Personal details", key: "dob", label: "Date of birth", type: "date", proof: true }, { group: "Personal details", key: "nationality", label: "Nationality" },
+        { group: "Personal details", key: "residence", label: "Country of residence" }, { group: "Personal details", key: "language", label: "Preferred language" }]} />
   );
   if (name === "Contact") return (
     <FormSection<ContactInfo> key={name} what="update your contact details" value={p.contact}
       apply={(pr, v) => { pr.contact = v; }}
       fields={[
-        { group: "Contact details", key: "email", label: "Email", type: "email", required: true }, { group: "Contact details", key: "phone", label: "Phone", required: true }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
-        { group: "Address details", key: "address", label: "Address", required: true }, { group: "Address details", key: "city", label: "City", required: true },
-        { group: "Address details", key: "postal", label: "Postal code" }, { group: "Address details", key: "country", label: "Country", required: true }]} />
+        { group: "Contact details", key: "email", label: "Email", type: "email" }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
+        { group: "Address details", key: "address", label: "Address" }, { group: "Address details", key: "city", label: "City" },
+        { group: "Address details", key: "postal", label: "Postal code" }, { group: "Address details", key: "country", label: "Country" }]} />
   );
   if (name === "Experience") return (
     <ListSection<Exp> addLabel="Add experience" what="work experience" items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
