@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Briefcase, FileText, GraduationCap, Pencil, Phone, Plus, Sparkles, Trash2, Upload, User, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { FileText, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { fmtDate, fmtSize } from "./store";
 import { Btn, Card, Field, Empty, inputCls, ok, fail } from "./ui";
 
@@ -51,16 +52,22 @@ const submitted = (what: string) => ok(`Your request to ${what} has been submitt
 const monthLabel = (m: string) => m ? new Date(m + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
 
 /* ───────── Shared UI ───────── */
-function Head({ Icon, title, sub, right }: { Icon: typeof User; title: string; sub: string; right?: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[rgba(0,0,0,0.07)] flex-wrap">
-      <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-lg grid place-items-center flex-shrink-0 mt-0.5" style={{ backgroundColor: "rgba(28,171,226,0.1)" }}><Icon className="w-5 h-5 text-[#1cabe2]" aria-hidden /></div>
-        <div><h2 className="text-base font-bold text-[#1a2942]">{title}</h2><p className="text-xs text-[#888] mt-0.5">{sub}</p></div>
-      </div>
-      {right}
-    </div>
-  );
+/** One-line description shown under the page title (the sidebar already says where you are). */
+export const PROFILE_SUB: Record<string, string> = {
+  "Basic Information": "Your personal details as they appear on contracts.",
+  Contact: "How UNICEF reaches you about applications and contracts.",
+  Experience: "Roles that show your background in procurement and delivery.",
+  Education: "Degrees and qualifications.",
+  "Professional Skills": "Skills help Hiring Managers see where you fit.",
+  Banking: "Manage the accounts used to receive payments. At least one active account is required.",
+  "Supporting Documents": "Documents here can be reused in applications with “Use from profile”.",
+};
+
+/** Renders its children into the page header's action slot (top right), so cards carry content only. */
+export function HeaderAction({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => { setEl(document.getElementById("profile-actions")); }, []);
+  return el ? createPortal(children, el) : null;
 }
 
 function Modal({ title, onClose, onSave, children, saveLabel = "Save" }: { title: string; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string }) {
@@ -90,7 +97,7 @@ function SelectField({ id, label, value, onChange, options }: { id: string; labe
 
 /* ───────── Basic Information / Contact (view + edit) ───────── */
 type FieldDef<T> = { key: keyof T & string; label: string; type?: string; required?: boolean; options?: string[]; full?: boolean };
-function FormSection<T extends Record<string, string>>({ Icon, title, sub, what, value, fields, apply }: { Icon: typeof User; title: string; sub: string; what: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
+function FormSection<T extends Record<string, string>>({ what, value, fields, apply }: { what: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(value);
   const [tried, setTried] = useState(false);
@@ -102,7 +109,7 @@ function FormSection<T extends Record<string, string>>({ Icon, title, sub, what,
   };
   return (
     <Card className="overflow-hidden">
-      <Head Icon={Icon} title={title} sub={sub} right={!edit && <Btn size="sm" variant="secondary" onClick={() => { setDraft(value); setEdit(true); }}><Pencil className="w-3 h-3" aria-hidden />Edit</Btn>} />
+      {!edit && <HeaderAction><Btn variant="secondary" onClick={() => { setDraft(value); setEdit(true); }}><Pencil className="w-3.5 h-3.5" aria-hidden />Edit</Btn></HeaderAction>}
       {edit ? (
         <div className="p-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
@@ -124,8 +131,8 @@ function FormSection<T extends Record<string, string>>({ Icon, title, sub, what,
 }
 
 /* ───────── Experience / Education (add, edit, remove) ───────── */
-function ListSection<T extends { id: string }>({ Icon, title, sub, addLabel, what, items, empty, render, form, blank, valid, setItems }: {
-  Icon: typeof User; title: string; sub: string; addLabel: string; what: string; items: T[]; empty: string; render: (x: T) => ReactNode;
+function ListSection<T extends { id: string }>({ addLabel, what, items, empty, render, form, blank, valid, setItems }: {
+  addLabel: string; what: string; items: T[]; empty: string; render: (x: T) => ReactNode;
   form: (d: T, set: (p: Partial<T>) => void, tried: boolean) => ReactNode; blank: () => T; valid: (d: T) => boolean; setItems: (p: Profile, list: T[]) => void;
 }) {
   const [editing, setEditing] = useState<T | null>(null);
@@ -141,7 +148,7 @@ function ListSection<T extends { id: string }>({ Icon, title, sub, addLabel, wha
   };
   return (
     <Card className="overflow-hidden">
-      <Head Icon={Icon} title={title} sub={sub} right={<Btn size="sm" onClick={() => open(blank(), true)}><Plus className="w-3 h-3" aria-hidden />{addLabel}</Btn>} />
+      <HeaderAction><Btn onClick={() => open(blank(), true)}><Plus className="w-3.5 h-3.5" aria-hidden />{addLabel}</Btn></HeaderAction>
       {items.length === 0 ? <Empty title={empty} /> : (
         <ul>{items.map(x => (
           <li key={x.id} className="flex items-start gap-4 px-5 py-4 border-t first:border-0 border-[rgba(0,0,0,0.07)]">
@@ -174,7 +181,6 @@ function SkillsSection({ skills }: { skills: Skill[] }) {
   const tone: Record<string, string> = { Expert: "bg-[#dff3e8] text-[#00693a]", Intermediate: "bg-[#e3f4fb] text-[#0b6d96]", Beginner: "bg-[#eef1f5] text-[#5c7490]" };
   return (
     <Card className="overflow-hidden">
-      <Head Icon={Sparkles} title="Professional Skills" sub="Skills help Hiring Managers see where you fit." />
       <div className="p-5 flex flex-col gap-5">
         <form onSubmit={e => { e.preventDefault(); add(); }} className="flex items-end gap-3 flex-wrap">
           <div className="flex-1 min-w-[220px]"><TextField id="sk-name" label="Skill" value={name} onChange={setName} placeholder="e.g. Tender evaluation" /></div>
@@ -207,7 +213,6 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
   };
   return (
     <Card className="overflow-hidden">
-      <Head Icon={FileText} title="Supporting Documents" sub="Documents here can be reused in your applications with “Use from profile”." />
       <div className="p-5 border-b border-[rgba(0,0,0,0.07)] flex items-end gap-3 flex-wrap">
         <div className="w-56"><SelectField id="doc-kind" label="Document type" value={kind} onChange={setKind} options={DOC_KINDS} /></div>
         <input ref={input} type="file" className="sr-only" id="doc-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.png,.jpg,.jpeg" onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} />
@@ -231,20 +236,20 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
 export default function ProfileSection({ name }: { name: string }) {
   const p = useProfile();
   if (name === "Basic Information") return (
-    <FormSection<Info> key={name} Icon={User} title="Basic Information" sub="Your personal details as they appear on contracts." what="update your basic information" value={p.info}
+    <FormSection<Info> key={name} what="update your basic information" value={p.info}
       apply={(pr, v) => { pr.info = v; }}
       fields={[{ key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
         { key: "firstName", label: "First name", required: true }, { key: "lastName", label: "Last name", required: true }, { key: "dob", label: "Date of birth", type: "date", required: true },
         { key: "nationality", label: "Nationality", required: true }, { key: "residence", label: "Country of residence", required: true }, { key: "language", label: "Preferred language" }, { key: "taxId", label: "Tax ID", required: true }]} />
   );
   if (name === "Contact") return (
-    <FormSection<ContactInfo> key={name} Icon={Phone} title="Contact" sub="How UNICEF reaches you about your applications and contracts." what="update your contact details" value={p.contact}
+    <FormSection<ContactInfo> key={name} what="update your contact details" value={p.contact}
       apply={(pr, v) => { pr.contact = v; }}
       fields={[{ key: "email", label: "Email", type: "email", required: true, full: true }, { key: "phone", label: "Phone", required: true }, { key: "altPhone", label: "Alternate phone" },
         { key: "address", label: "Address", required: true, full: true }, { key: "city", label: "City", required: true }, { key: "postal", label: "Postal code" }, { key: "country", label: "Country", required: true }]} />
   );
   if (name === "Experience") return (
-    <ListSection<Exp> Icon={Briefcase} title="Experience" sub="Roles that show your background in procurement and delivery." addLabel="Add experience" what="work experience" items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
+    <ListSection<Exp> addLabel="Add experience" what="work experience" items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
       blank={() => ({ id: uid(), role: "", org: "", from: "", to: "", desc: "" })} valid={d => !!(d.role.trim() && d.org.trim() && d.from)} setItems={(pr, l) => { pr.exp = l; }}
       render={x => (<><p className="text-sm font-bold text-[#1a2942]">{x.role}</p><p className="text-xs text-[#555]">{x.org} · {monthLabel(x.from)} – {x.to ? monthLabel(x.to) : "Present"}</p>{x.desc && <p className="text-xs text-[#777] mt-1.5 max-w-[70ch]">{x.desc}</p>}</>)}
       form={(d, set, t) => (<>
@@ -254,7 +259,7 @@ export default function ProfileSection({ name }: { name: string }) {
         <Field label="Description" htmlFor="ex-desc"><textarea id="ex-desc" rows={3} className={inputCls() + " resize-y"} value={d.desc} onChange={e => set({ desc: e.target.value })} /></Field></>)} />
   );
   if (name === "Education") return (
-    <ListSection<Edu> Icon={GraduationCap} title="Education" sub="Degrees and qualifications." addLabel="Add education" what="education" items={[...p.edu].sort((x, y) => y.year.localeCompare(x.year))} empty="No education added yet"
+    <ListSection<Edu> addLabel="Add education" what="education" items={[...p.edu].sort((x, y) => y.year.localeCompare(x.year))} empty="No education added yet"
       blank={() => ({ id: uid(), degree: "", institution: "", year: "", country: "" })} valid={d => !!(d.degree.trim() && d.institution.trim() && /^\d{4}$/.test(d.year))} setItems={(pr, l) => { pr.edu = l; }}
       render={x => (<><p className="text-sm font-bold text-[#1a2942]">{x.degree}</p><p className="text-xs text-[#555]">{x.institution}{x.country ? `, ${x.country}` : ""} · {x.year}</p></>)}
       form={(d, set, t) => (<>

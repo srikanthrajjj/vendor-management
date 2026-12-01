@@ -10,7 +10,7 @@ import {
   Home, Megaphone, ClipboardList, FileSignature,
 } from "lucide-react";
 import VendorModule from "@/app/vendor";
-import ProfileSection from "@/app/vendor/Profile";
+import ProfileSection, { HeaderAction, PROFILE_SUB } from "@/app/vendor/Profile";
 import { actionItems, unreadCount, useVendor } from "@/app/vendor/store";
 
 const CYAN = "#1cabe2";
@@ -770,44 +770,30 @@ export default function App() {
           </main>
         ) : (
         <main className="flex-1 overflow-y-auto no-scrollbar">
-          <div className="px-8 py-6 bg-white border-b border-[rgba(0,0,0,0.08)]">
-            <h1 className="text-lg font-bold text-[#1a2942]">My Profile</h1>
-            <p className="text-xs text-[#888] mt-0.5">Manage your profile, supporting documents and more</p>
+          <div className="px-8 py-6 bg-white border-b border-[rgba(0,0,0,0.08)] flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <h1 className="text-lg font-bold text-[#1a2942]">{activeSubNav}</h1>
+              <p className="text-xs text-[#888] mt-0.5">{PROFILE_SUB[activeSubNav]}</p>
+            </div>
+            <div id="profile-actions" className="flex items-center gap-2" />
           </div>
 
           <div className="p-6">
-            <div className="flex items-center gap-1.5 text-xs text-[#888] mb-5">
-              <button className="hover:underline" style={{ color: CYAN }}>My Profile</button>
-              <ChevronRight className="w-3 h-3" />
-              <span className="text-[#333] font-medium">{activeSubNav}</span>
-            </div>
-
             {activeSubNav !== "Banking" ? <ProfileSection name={activeSubNav} /> : (
             <div className="bg-white rounded-xl border border-[rgba(0,0,0,0.08)] overflow-hidden" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
 
-              {/* Card header */}
-              <div className="flex items-start justify-between px-5 py-4 border-b border-[rgba(0,0,0,0.07)]">
-                <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: "rgba(28,171,226,0.1)" }}>
-                    <Landmark className="w-5 h-5" style={{ color: CYAN }} />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-[#1a2942]">Bank Accounts</h2>
-                    <p className="text-xs text-[#888] mt-0.5">Manage your bank accounts used for receiving payments.</p>
-                    <p className="text-xs text-[#888]">At least one active bank account is required.</p>
-                  </div>
-                </div>
+              <HeaderAction>
                 <button
                   disabled={!canAddBank}
                   onClick={() => setShowAddBank(true)}
                   title={!canAddBank ? "Maximum 2 active accounts allowed" : ""}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-white px-3.5 py-2 rounded-lg flex-shrink-0 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed hover:enabled:opacity-90"
+                  className="flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-opacity disabled:opacity-40 disabled:cursor-not-allowed hover:enabled:opacity-90"
                   style={{ backgroundColor: CYAN }}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Bank Account
                 </button>
-              </div>
+              </HeaderAction>
 
               {/* Active Accounts */}
               <div className="px-5 pt-4 pb-1">
@@ -868,11 +854,6 @@ export default function App() {
                 </>
               )}
 
-              {/* Info bar */}
-              <div className="flex items-center gap-2.5 px-5 py-3 mt-3 border-t border-[rgba(28,171,226,0.15)]" style={{ backgroundColor: "rgba(28,171,226,0.06)" }}>
-                <Info className="w-3.5 h-3.5 flex-shrink-0" style={{ color: CYAN }} />
-                <p className="text-xs text-[#555]">You must have at least one active bank account at all times.</p>
-              </div>
             </div>
             )}
           </div>
