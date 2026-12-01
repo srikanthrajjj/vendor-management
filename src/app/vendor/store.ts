@@ -67,7 +67,7 @@ const ahead = (d: number) => new Date(Date.now() + d * DAY).toISOString();
 function seedContracts(): Contract[] {
   const c = (po: string, from: number, to: number): Contract => ({ po, start: addDays(from).toISOString(), end: addDays(to).toISOString() });
   return [
-    c("0043470738", -62, 30), c("0043468641", -90, 30), c("0043463236", -165, 30), c("0043461864", -183, 30),
+    c("0043470738", -62, 24), c("0043468641", -90, 75), c("0043463236", -165, 140), c("0043461864", -183, 210),
     c("0043390112", -640, -170), c("0043377521", -520, -210), c("0043351098", -700, -335),
   ];
 }
@@ -96,7 +96,7 @@ function seed(sample = false): State {
 }
 
 /* ───────── Store ───────── */
-const KEY = "vendor-portal-v4";
+const KEY = "vendor-portal-v5";
 function load(): State {
   try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 3) return p; } } catch { /* ignore */ }
   return seed();
