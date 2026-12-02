@@ -99,7 +99,7 @@ function SelectField({ id, label, value, onChange, options }: { id: string; labe
    Left: what UNICEF holds today (read-only). Right: type a new value only where something changes; a blank box means "no change".
    Locked fields are managed by UNICEF. Sensitive fields (name, date of birth, tax ID) need a supporting document.
    Nothing is sent until the change summary has been reviewed. */
-type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; options?: string[]; locked?: boolean; proof?: boolean };
+type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; options?: string[]; locked?: boolean; lockNote?: string; proof?: boolean };
 function FormSection<T extends Record<string, string>>({ what, value, fields, apply }: { what: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -137,7 +137,7 @@ function FormSection<T extends Record<string, string>>({ what, value, fields, ap
             {edit && <div className="hidden md:grid grid-cols-2 gap-x-8 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]"><span>Current value</span><span>New value</span></div>}
             <div className={edit ? "flex flex-col gap-3.5" : "grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4"}>
               {fields.filter(f => f.group === g).map(f => {
-                if (!edit) return <div key={f.key}><dt className="text-xs text-[#888] flex items-center gap-1">{f.label}{f.locked && <Lock className="w-3 h-3" aria-label="Managed by UNICEF" />}</dt><dd className="text-sm font-medium text-[#1a2942] mt-0.5 break-words">{show(f, value[f.key])}</dd></div>;
+                if (!edit) return <div key={f.key}><dt className="text-xs text-[#888] flex items-center gap-1">{f.label}{f.locked && <Lock className="w-3 h-3" aria-label="Managed by UNICEF" />}</dt><dd className="text-sm font-medium text-[#1a2942] mt-0.5 break-words">{show(f, value[f.key])}</dd>{f.lockNote && <p className="text-xs text-[#8a5a00] mt-1 flex items-center gap-1"><Lock className="w-3 h-3" aria-hidden />{f.lockNote}</p>}</div>;
                 const isChanged = changed.includes(f), same = !f.locked && val(f) && val(f) === value[f.key];
                 return (
                   <div key={f.key}>
@@ -148,7 +148,7 @@ function FormSection<T extends Record<string, string>>({ what, value, fields, ap
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5">
                       <div className="rounded border border-[rgba(0,0,0,0.12)] bg-[#eef2f6] px-3 py-2 text-sm text-[#37495f] min-h-[38px] break-words" aria-label={`Current ${f.label}`}>{show(f, value[f.key])}</div>
                       {f.locked ? (
-                        <div className="flex items-center gap-2 rounded border border-dashed border-[rgba(0,0,0,0.18)] px-3 py-2 text-xs text-[#6b7c8e] min-h-[38px]"><Lock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />Managed by UNICEF. Contact support to change.</div>
+                        <div className={`flex items-center gap-2 rounded border border-dashed px-3 py-2 text-xs min-h-[38px] ${f.lockNote ? "border-[#f1de9b] bg-[#fffaea] text-[#7a5200]" : "border-[rgba(0,0,0,0.18)] text-[#6b7c8e]"}`}><Lock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />{f.lockNote ?? "Managed by UNICEF. Contact support to change."}</div>
                       ) : (
                         <div>
                           <div className="relative">
@@ -331,7 +331,7 @@ export default function ProfileSection({ name }: { name: string }) {
     <FormSection<ContactInfo> key={name} what="update your contact details" value={p.contact}
       apply={(pr, v) => { pr.contact = v; }}
       fields={[
-        { group: "Contact details", key: "email", label: "Email", type: "email" }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
+        { group: "Contact details", key: "email", label: "Email", type: "email", locked: true, lockNote: "Email can’t be edited." }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
         { group: "Address details", key: "address", label: "Address" }, { group: "Address details", key: "city", label: "City" },
         { group: "Address details", key: "postal", label: "Postal code" }, { group: "Address details", key: "country", label: "Country" }]} />
   );
