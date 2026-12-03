@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { mailLines, seedInvoices, seedMails, seedUpdates } from "./seedData";
 
 /* ───────── Types ───────── */
 export type Status =
@@ -21,7 +22,23 @@ export type Resp = {
 };
 export type Note = { id: string; at: string; text: string; opp: string; tab: "response" | "clarifications" | "tender"; read: boolean };
 export type Contract = { po: string; start: string; end: string };
-export type State = { v: 3; resp: Record<string, Resp>; notes: Note[]; contracts: Contract[]; pre: Record<string, Comment[]> };
+/* Invoices: a case moves from the vendor to UNICEF and back until it is paid or rejected. */
+export type InvStatus = "Action needed" | "Submitted" | "Under review" | "Approved" | "Paid" | "Rejected";
+export type InvBucket = "mine" | "unicef" | "closed";
+export type Invoice = {
+  id: string; invoiceNo: string; po: string; amount: number; currency: string; invoiceDate: string; submittedAt: string; status: InvStatus;
+  bank: string; description: string; file: string; info: string;
+  messages: { by: "unicef" | "vendor"; text: string; at: string }[]; history: { at: string; text: string }[];
+};
+/* Data updates: every profile or bank change request becomes a case. */
+export type DUStatus = "Open" | "Completed" | "Rejected" | "Suspended";
+export type DataUpdate = {
+  id: string; title: string; area: string; submittedAt: string; status: DUStatus;
+  changes: { label: string; from: string; to: string }[]; proof?: string; reason?: string; note?: string; history: { at: string; text: string }[];
+};
+/* Email-style notifications produced by invoices and data updates. */
+export type Mail = { id: string; kind: "invoices" | "cases"; subject: string; at: string; caseNo: string; read: boolean; lines: string[]; link?: { section: string; id: string; tab: string } };
+export type State = { v: 4; resp: Record<string, Resp>; notes: Note[]; contracts: Contract[]; pre: Record<string, Comment[]>; invoices: Invoice[]; updates: DataUpdate[]; mails: Mail[] };
 
 /* ───────── Reference data ───────── */
 export const DOCS: Record<string, DocDef> = {
@@ -75,11 +92,15 @@ function seedContracts(): Contract[] {
   for (let i = 0; i < 22; i++) { const end = -(12 + ((i * 41) % 600)); list.push(c(`00432${String(20000 + i * 4231).slice(-5)}`, end - (120 + ((i * 53) % 400)), end)); }
   return list;
 }
+function seedExtras() {
+  const invoices = seedInvoices(), updates = seedUpdates();
+  return { invoices, updates, mails: seedMails(VENDOR.name, invoices, updates) };
+}
 function seed(sample = false): State {
   const f = (name: string, size: number, d: number): FileMeta => ({ name, size, at: ago(d) });
-  if (!sample) return { v: 3, contracts: seedContracts(), pre: {}, resp: {}, notes: [] };
+  if (!sample) return { v: 4, contracts: seedContracts(), pre: {}, resp: {}, notes: [], ...seedExtras() };
   return {
-    v: 3, contracts: seedContracts(), pre: {},
+    v: 4, contracts: seedContracts(), pre: {}, ...seedExtras(),
     resp: {
       adv0001121: {
         status: "Under Review",
@@ -100,9 +121,9 @@ function seed(sample = false): State {
 }
 
 /* ───────── Store ───────── */
-const KEY = "vendor-portal-v6";
+const KEY = "vendor-portal-v7";
 function load(): State {
-  try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 3) return p; } } catch { /* ignore */ }
+  try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 4) return p; } } catch { /* ignore */ }
   return seed();
 }
 let state: State = load();
@@ -141,13 +162,15 @@ export function checklist(o: Opp, r: Resp): Check[] {
 export const isActiveContract = (c: Contract) => new Date(c.end).getTime() >= addDays(0).getTime();
 export const fmtIso = (d: string) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 
-export type ActionItem = { kind: "clarify" | "draft" | "closing"; oppId: string; title: string; detail: string; cta: string; tab: "response" | "clarifications" | "tender" };
+export type ActionItem = { kind: "clarify" | "draft" | "closing" | "invoice"; oppId: string; title: string; detail: string; cta: string; tab: "response" | "clarifications" | "tender"; nav?: [string, string | null, string] };
 export function actionItems(s: State): ActionItem[] {
   const out: ActionItem[] = [];
   OPPS.forEach(o => { const r = s.resp[o.id];
     if (r?.status === "Need Clarification") out.push({ kind: "clarify", oppId: o.id, title: `Reply to clarification on ${o.no}`, detail: r.replyBy ? `Reply by ${fmtDate(r.replyBy)}` : "Hiring Manager is waiting", cta: "Reply", tab: "clarifications" }); });
   OPPS.forEach(o => { const r = s.resp[o.id];
     if (r?.status === "Draft") out.push({ kind: "draft", oppId: o.id, title: `Finish your draft for ${o.no}`, detail: `Deadline ${fmtDate(o.deadline)} · ${countdown(o)}`, cta: "Continue", tab: "response" }); });
+  s.invoices.filter(i => i.status === "Action needed").forEach(i =>
+    out.push({ kind: "invoice", oppId: "", title: `Reply to UNICEF on invoice ${i.id}`, detail: `${i.invoiceNo} · ${i.currency} ${i.amount.toLocaleString("en-US")}`, cta: "Reply", tab: "response", nav: ["invoices", i.id, "mine"] }));
   OPPS.filter(o => !s.resp[o.id] && closingSoon(o)).forEach(o =>
     out.push({ kind: "closing", oppId: o.id, title: `${o.no} closes ${daysLeft(o) === 0 ? "today" : "in " + daysLeft(o) + " days"}`, detail: o.title, cta: "Start response", tab: "tender" }));
   return out;
@@ -195,3 +218,45 @@ export function addComment(id: string, text: string, file?: string) {
   });
 }
 export function markAllRead() { commit(s => s.notes.forEach(n => (n.read = true))); }
+
+/* ───────── Invoices, data updates, notifications ───────── */
+export const bucketOf = (st: InvStatus): InvBucket => (st === "Action needed" ? "mine" : st === "Paid" || st === "Rejected" ? "closed" : "unicef");
+export const invCounts = (s: State) => ({ mine: s.invoices.filter(i => bucketOf(i.status) === "mine").length, unicef: s.invoices.filter(i => bucketOf(i.status) === "unicef").length, closed: s.invoices.filter(i => bucketOf(i.status) === "closed").length });
+export const duCounts = (s: State) => ({ open: s.updates.filter(u => u.status === "Open").length, completed: s.updates.filter(u => u.status === "Completed").length, rejected: s.updates.filter(u => u.status === "Rejected").length, suspended: s.updates.filter(u => u.status === "Suspended").length });
+export const unreadByKind = (s: State) => ({ opps: s.notes.filter(n => !n.read).length, invoices: s.mails.filter(m => m.kind === "invoices" && !m.read).length, cases: s.mails.filter(m => m.kind === "cases" && !m.read).length });
+export const allUnread = (s: State) => { const u = unreadByKind(s); return u.opps + u.invoices + u.cases; };
+
+const caseId = (prefix: string, base: number, taken: string[]) => { let n = base + Math.floor(Math.random() * 900); let id = prefix + String(n).padStart(7, "0"); while (taken.includes(id)) { n++; id = prefix + String(n).padStart(7, "0"); } return id; };
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+export function submitInvoice(d: { invoiceNo: string; po: string; amount: number; currency: string; invoiceDate: string; bank: string; description: string; file: string; info: string }): string {
+  let id = "";
+  commit(s => {
+    id = caseId("CIC", 62600, s.invoices.map(i => i.id));
+    const at = new Date().toISOString();
+    s.invoices.unshift({ id, ...d, invoiceDate: new Date(d.invoiceDate).toISOString(), submittedAt: at, status: "Submitted", messages: [], history: [{ at, text: "Invoice submitted" }] });
+    s.mails.unshift({ id: rid(), kind: "invoices", subject: `Invoice case ${id} received by UNICEF for ${VENDOR.name}`, at, caseNo: id, read: false, lines: mailLines.invoiceReceived(VENDOR.name, id), link: { section: "invoices", id, tab: "unicef" } });
+  });
+  return id;
+}
+export function replyInvoice(id: string, text: string) {
+  commit(s => {
+    const i = s.invoices.find(x => x.id === id); if (!i) return;
+    const at = new Date().toISOString();
+    i.messages.push({ by: "vendor", text, at });
+    if (i.status === "Action needed") { i.status = "Under review"; i.history.push({ at, text: "You replied. Back with UNICEF for review" }); }
+    else i.history.push({ at, text: "You sent a message" });
+  });
+}
+export function addDataUpdate(d: { title: string; area: string; changes: DataUpdate["changes"]; proof?: string; reason?: string }): string {
+  let id = "";
+  commit(s => {
+    id = caseId("VENC", 1600, s.updates.map(u => u.id));
+    const at = new Date().toISOString();
+    s.updates.unshift({ id, ...d, submittedAt: at, status: "Open", history: [{ at, text: "Request submitted" }, { at, text: "Sent to UNICEF for verification" }] });
+    s.mails.unshift({ id: rid(), kind: "cases", subject: `${d.title} case ${id} received`, at, caseNo: id, read: false, lines: mailLines.dataReceived(VENDOR.name, id, d.title), link: { section: "dataupdates", id, tab: "open" } });
+  });
+  return id;
+}
+export function markMailRead(id: string) { commit(s => { const m = s.mails.find(x => x.id === id); if (m) m.read = true; }); }
+export function markMailsRead(kind: "invoices" | "cases") { commit(s => s.mails.forEach(m => { if (m.kind === kind) m.read = true; })); }

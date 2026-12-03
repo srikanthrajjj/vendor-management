@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Lock, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { fmtDate, fmtSize } from "./store";
+import { addDataUpdate, fmtDate, fmtSize } from "./store";
 import { Btn, Card, Field, Empty, inputCls, ok, fail } from "./ui";
 
 /* ───────── Data ───────── */
@@ -47,8 +47,13 @@ function commitP(fn: (p: Profile) => void) {
 }
 const useProfile = () => useSyncExternalStore(cb => { psubs.add(cb); return () => { psubs.delete(cb); }; }, () => pstate, () => pstate);
 const uid = () => Math.random().toString(36).slice(2, 8);
-const caseNo = () => `VC${Math.floor(100000 + Math.random() * 900000)}`;
-const submitted = (what: string) => ok(`Your request to ${what} has been submitted. Case number: ${caseNo()}.`, 8000);
+/** Every change becomes a data-update case, tracked under My Data Updates. */
+type Change = { label: string; from: string; to: string };
+const raise = (title: string, area: string, changes: Change[], extra?: { proof?: string; reason?: string }) => {
+  const id = addDataUpdate({ title, area, changes, ...extra });
+  ok(`Your request has been submitted. Case number: ${id}. Track it in My Data Updates.`, 8000);
+  return id;
+};
 const monthLabel = (m: string) => m ? new Date(m + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
 
 /* ───────── Shared UI ───────── */
@@ -100,7 +105,7 @@ function SelectField({ id, label, value, onChange, options }: { id: string; labe
    Locked fields are managed by UNICEF. Sensitive fields (name, date of birth, tax ID) need a supporting document.
    Nothing is sent until the change summary has been reviewed. */
 type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; options?: string[]; locked?: boolean; lockNote?: string; proof?: boolean };
-function FormSection<T extends Record<string, string>>({ what, value, fields, apply }: { what: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
+function FormSection<T extends Record<string, string>>({ title, area, value, fields, apply }: { title: string; area: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [review, setReview] = useState(false);
@@ -122,8 +127,8 @@ function FormSection<T extends Record<string, string>>({ what, value, fields, ap
   const submit = () => {
     const next = { ...value }; changed.forEach(f => { (next as Record<string, string>)[f.key] = val(f); });
     commitP(p => apply(p, next));
-    const names = changed.map(f => f.label).join(", "), n = changed.length;
-    reset(); ok(`Your request to update ${n} field${n > 1 ? "s" : ""} (${names}) has been submitted. Case number: ${caseNo()}.`, 8000);
+    raise(title, area, changed.map(f => ({ label: f.label, from: show(f, value[f.key]), to: show(f, val(f)) })), { proof: needsProof ? proof ?? undefined : undefined, reason: reason.trim() || undefined });
+    reset();
   };
   const setField = (f: FieldDef<T>, v: string) => setDraft(d => ({ ...d, [f.key]: v }));
   return (
@@ -213,8 +218,8 @@ function FormSection<T extends Record<string, string>>({ what, value, fields, ap
 }
 
 /* ───────── Experience / Education (add, edit, remove) ───────── */
-function ListSection<T extends { id: string }>({ addLabel, what, items, empty, render, form, blank, valid, setItems }: {
-  addLabel: string; what: string; items: T[]; empty: string; render: (x: T) => ReactNode;
+function ListSection<T extends { id: string }>({ addLabel, what, area, describe, items, empty, render, form, blank, valid, setItems }: {
+  addLabel: string; what: string; area: string; describe: (x: T) => string; items: T[]; empty: string; render: (x: T) => ReactNode;
   form: (d: T, set: (p: Partial<T>) => void, tried: boolean) => ReactNode; blank: () => T; valid: (d: T) => boolean; setItems: (p: Profile, list: T[]) => void;
 }) {
   const [editing, setEditing] = useState<T | null>(null);
@@ -226,7 +231,9 @@ function ListSection<T extends { id: string }>({ addLabel, what, items, empty, r
     setTried(true);
     if (!editing || !valid(editing)) return fail("Complete the highlighted fields.");
     commitP(p => setItems(p, isNew ? [...items, editing] : items.map(i => (i.id === editing.id ? editing : i))));
-    setEditing(null); submitted(`${isNew ? "add" : "update"} ${what}`);
+    const old = items.find(i => i.id === editing.id);
+    raise(`${area} ${isNew ? "added" : "updated"}`, area, [{ label: isNew ? `${what} added` : `${what} updated`, from: isNew || !old ? "—" : describe(old), to: describe(editing) }]);
+    setEditing(null);
   };
   return (
     <Card className="overflow-hidden">
@@ -238,7 +245,7 @@ function ListSection<T extends { id: string }>({ addLabel, what, items, empty, r
             <div className="flex items-center gap-1 flex-shrink-0">
               {confirm === x.id ? (
                 <><span className="text-xs text-[#555] mr-1">Remove?</span>
-                  <Btn size="sm" variant="secondary" onClick={() => { commitP(p => setItems(p, items.filter(i => i.id !== x.id))); setConfirm(null); submitted(`remove ${what}`); }}>Yes</Btn>
+                  <Btn size="sm" variant="secondary" onClick={() => { commitP(p => setItems(p, items.filter(i => i.id !== x.id))); setConfirm(null); raise(`${area} removed`, area, [{ label: `${what} removed`, from: describe(x), to: "—" }]); }}>Yes</Btn>
                   <Btn size="sm" variant="ghost" onClick={() => setConfirm(null)}>No</Btn></>
               ) : (
                 <><Btn size="sm" variant="ghost" onClick={() => open(x, false)} aria-label="Edit"><Pencil className="w-3 h-3" aria-hidden />Edit</Btn>
@@ -258,7 +265,7 @@ function SkillsSection({ skills }: { skills: Skill[] }) {
   const add = () => {
     const n = name.trim(); if (!n) return fail("Enter a skill name.");
     if (skills.some(s => s.name.toLowerCase() === n.toLowerCase())) return fail("That skill is already on your profile.");
-    commitP(p => { p.skills.push({ id: uid(), name: n, level }); }); setName(""); submitted("add a professional skill");
+    commitP(p => { p.skills.push({ id: uid(), name: n, level }); }); setName(""); raise("Professional skills update", "Professional Skills", [{ label: "Skill added", from: "—", to: `${n} (${level})` }]);
   };
   const tone: Record<string, string> = { Expert: "bg-[#dff3e8] text-[#00693a]", Intermediate: "bg-[#e3f4fb] text-[#0b6d96]", Beginner: "bg-[#eef1f5] text-[#5c7490]" };
   return (
@@ -274,7 +281,7 @@ function SkillsSection({ skills }: { skills: Skill[] }) {
             <li key={s.id} className="flex items-center gap-2 rounded-full border border-[rgba(0,0,0,0.1)] bg-white pl-3.5 pr-1.5 py-1.5">
               <span className="text-sm font-semibold text-[#1a2942]">{s.name}</span>
               <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 ${tone[s.level]}`}>{s.level}</span>
-              <button aria-label={`Remove ${s.name}`} onClick={() => { commitP(p => { p.skills = p.skills.filter(x => x.id !== s.id); }); submitted("remove a professional skill"); }} className="p-1 rounded-full text-[#888] hover:bg-[#f0f4f8]"><X className="w-3 h-3" /></button>
+              <button aria-label={`Remove ${s.name}`} onClick={() => { commitP(p => { p.skills = p.skills.filter(x => x.id !== s.id); }); raise("Professional skills update", "Professional Skills", [{ label: "Skill removed", from: `${s.name} (${s.level})`, to: "—" }]); }} className="p-1 rounded-full text-[#888] hover:bg-[#f0f4f8]"><X className="w-3 h-3" /></button>
             </li>))}</ul>
         )}
       </div>
@@ -291,7 +298,7 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
     if (!f) return;
     if (f.size > 10 * 1048576) return fail("File is larger than 10 MB");
     if (!/\.(pdf|docx?|xlsx?|zip|png|jpe?g)$/i.test(f.name)) return fail("Unsupported file type. Use PDF, Word, Excel, ZIP or an image.");
-    commitP(p => { p.docs.unshift({ id: uid(), name: f.name, kind, size: f.size, at: new Date().toISOString(), status: "Pending" }); }); submitted("add a supporting document");
+    commitP(p => { p.docs.unshift({ id: uid(), name: f.name, kind, size: f.size, at: new Date().toISOString(), status: "Pending" }); }); raise("Supporting document added", "Supporting Documents", [{ label: "Document", from: "—", to: f.name }], { proof: f.name });
   };
   return (
     <Card className="overflow-hidden">
@@ -307,7 +314,7 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
             <FileText className="w-5 h-5 text-[#1cabe2] flex-shrink-0" aria-hidden />
             <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942] break-all">{d.name}</p><p className="text-xs text-[#888]">{d.kind} · {fmtSize(d.size)} · uploaded {fmtDate(d.at)}</p></div>
             <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${d.status === "Verified" ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#fff4cf] text-[#8a5a00]"}`}>{d.status}</span>
-            <Btn size="sm" variant="ghost" aria-label={`Remove ${d.name}`} onClick={() => { commitP(p => { p.docs = p.docs.filter(x => x.id !== d.id); }); submitted("remove a supporting document"); }}><Trash2 className="w-3 h-3" aria-hidden />Remove</Btn>
+            <Btn size="sm" variant="ghost" aria-label={`Remove ${d.name}`} onClick={() => { commitP(p => { p.docs = p.docs.filter(x => x.id !== d.id); }); raise("Supporting document removed", "Supporting Documents", [{ label: "Document", from: d.name, to: "—" }]); }}><Trash2 className="w-3 h-3" aria-hidden />Remove</Btn>
           </li>))}</ul>
       )}
     </Card>
@@ -318,7 +325,7 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
 export default function ProfileSection({ name }: { name: string }) {
   const p = useProfile();
   if (name === "Basic Information") return (
-    <FormSection<Info> key={name} what="update your basic information" value={p.info}
+    <FormSection<Info> key={name} title="Basic information update" area="Basic Information" value={p.info}
       apply={(pr, v) => { pr.info = v; }}
       fields={[
         { group: "Identification", key: "vendorId", label: "Vendor ID", locked: true }, { group: "Identification", key: "vendorName", label: "Vendor name", locked: true },
@@ -329,7 +336,7 @@ export default function ProfileSection({ name }: { name: string }) {
         { group: "Personal details", key: "residence", label: "Country of residence" }, { group: "Personal details", key: "language", label: "Preferred language" }]} />
   );
   if (name === "Contact") return (
-    <FormSection<ContactInfo> key={name} what="update your contact details" value={p.contact}
+    <FormSection<ContactInfo> key={name} title="Contact details update" area="Contact" value={p.contact}
       apply={(pr, v) => { pr.contact = v; }}
       fields={[
         { group: "Contact details", key: "email", label: "Email", type: "email", locked: true, lockNote: "Can’t be edited" }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
@@ -337,7 +344,7 @@ export default function ProfileSection({ name }: { name: string }) {
         { group: "Address details", key: "postal", label: "Postal code" }, { group: "Address details", key: "country", label: "Country" }]} />
   );
   if (name === "Experience") return (
-    <ListSection<Exp> addLabel="Add experience" what="work experience" items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
+    <ListSection<Exp> addLabel="Add experience" what="Experience" area="Experience" describe={x => `${x.role}, ${x.org} (${monthLabel(x.from)} – ${x.to ? monthLabel(x.to) : "Present"})`} items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
       blank={() => ({ id: uid(), role: "", org: "", from: "", to: "", desc: "" })} valid={d => !!(d.role.trim() && d.org.trim() && d.from)} setItems={(pr, l) => { pr.exp = l; }}
       render={x => (<><p className="text-sm font-bold text-[#1a2942]">{x.role}</p><p className="text-xs text-[#555]">{x.org} · {monthLabel(x.from)} – {x.to ? monthLabel(x.to) : "Present"}</p>{x.desc && <p className="text-xs text-[#777] mt-1.5 max-w-[70ch]">{x.desc}</p>}</>)}
       form={(d, set, t) => (<>
@@ -347,7 +354,7 @@ export default function ProfileSection({ name }: { name: string }) {
         <Field label="Description" htmlFor="ex-desc"><textarea id="ex-desc" rows={3} className={inputCls() + " resize-y"} value={d.desc} onChange={e => set({ desc: e.target.value })} /></Field></>)} />
   );
   if (name === "Education") return (
-    <ListSection<Edu> addLabel="Add education" what="education" items={[...p.edu].sort((x, y) => y.year.localeCompare(x.year))} empty="No education added yet"
+    <ListSection<Edu> addLabel="Add education" what="Degree" area="Education" describe={x => `${x.degree}, ${x.institution} (${x.year})`} items={[...p.edu].sort((x, y) => y.year.localeCompare(x.year))} empty="No education added yet"
       blank={() => ({ id: uid(), degree: "", institution: "", year: "", country: "" })} valid={d => !!(d.degree.trim() && d.institution.trim() && /^\d{4}$/.test(d.year))} setItems={(pr, l) => { pr.edu = l; }}
       render={x => (<><p className="text-sm font-bold text-[#1a2942]">{x.degree}</p><p className="text-xs text-[#555]">{x.institution}{x.country ? `, ${x.country}` : ""} · {x.year}</p></>)}
       form={(d, set, t) => (<>

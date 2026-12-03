@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
 import { Contract, addDays, fmtDate, isActiveContract, useVendor } from "./store";
 import { detailsFor } from "./contractData";
-import { Btn, Card, CardHead, Empty, PageHeader, inputCls } from "./ui";
+import { Btn, Card, CardHead, Empty, PageHeader, Pager, inputCls } from "./ui";
 
 const DAY = 864e5;
 const PAGE_SIZE = 15;
@@ -38,35 +38,6 @@ function Pill({ active }: { active: boolean }) {
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${active ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#eef1f5] text-[#5c7490]"}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{active ? "Active" : "Expired"}
     </span>
-  );
-}
-
-/* 1 … 4 5 [6] 7 8 … 20 */
-function pageList(page: number, pages: number): (number | "…")[] {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
-  const out: (number | "…")[] = [1];
-  const lo = Math.max(2, page - 1), hi = Math.min(pages - 1, page + 1);
-  if (lo > 2) out.push("…");
-  for (let i = lo; i <= hi; i++) out.push(i);
-  if (hi < pages - 1) out.push("…");
-  out.push(pages);
-  return out;
-}
-
-function Pager({ page, pages, setPage, from, to, total }: { page: number; pages: number; setPage: (n: number) => void; from: number; to: number; total: number }) {
-  const btn = "min-w-9 h-9 px-2 rounded-lg text-sm font-semibold grid place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1cabe2] disabled:opacity-40 disabled:cursor-not-allowed";
-  return (
-    <nav aria-label="Pagination" className="flex items-center justify-between gap-4 flex-wrap">
-      <p className="text-sm text-[#37495f]">Showing <b className="text-[#0f1f38]">{from}–{to}</b> of <b className="text-[#0f1f38]">{total}</b></p>
-      <div className="flex items-center gap-1">
-        <button className={`${btn} text-[#0b5878] hover:enabled:bg-[#e1f0fa]`} disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
-        {pageList(page, pages).map((p, i) => p === "…"
-          ? <span key={"e" + i} className="px-1 text-[#8a97a6]" aria-hidden>…</span>
-          : <button key={p} onClick={() => setPage(p)} aria-current={p === page ? "page" : undefined} aria-label={`Page ${p}`}
-              className={`${btn} ${p === page ? "bg-[#1cabe2] text-[#06243a]" : "text-[#3a4a5c] hover:bg-[#e1f0fa]"}`}>{p}</button>)}
-        <button className={`${btn} text-[#0b5878] hover:enabled:bg-[#e1f0fa]`} disabled={page === pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight className="w-4 h-4" aria-hidden /></button>
-      </div>
-    </nav>
   );
 }
 

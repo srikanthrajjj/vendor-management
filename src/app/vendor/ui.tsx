@@ -1,5 +1,5 @@
 import { ButtonHTMLAttributes, ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Status } from "./store";
 
@@ -122,5 +122,84 @@ export function PillTabs<T extends string>({ items, value, onChange, label }: { 
         );
       })}
     </div>
+  );
+}
+
+/* 1 … 4 5 [6] 7 8 … 20 */
+function pageList(page: number, pages: number): (number | "…")[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  const out: (number | "…")[] = [1];
+  const lo = Math.max(2, page - 1), hi = Math.min(pages - 1, page + 1);
+  if (lo > 2) out.push("…");
+  for (let i = lo; i <= hi; i++) out.push(i);
+  if (hi < pages - 1) out.push("…");
+  out.push(pages);
+  return out;
+}
+
+export function Pager({ page, pages, setPage, from, to, total }: { page: number; pages: number; setPage: (n: number) => void; from: number; to: number; total: number }) {
+  const btn = "min-w-9 h-9 px-2 rounded-lg text-sm font-semibold grid place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1cabe2] disabled:opacity-40 disabled:cursor-not-allowed";
+  return (
+    <nav aria-label="Pagination" className="flex items-center justify-between gap-4 flex-wrap">
+      <p className="text-sm text-[#37495f]">Showing <b className="text-[#0f1f38]">{from}–{to}</b> of <b className="text-[#0f1f38]">{total}</b></p>
+      <div className="flex items-center gap-1">
+        <button className={`${btn} text-[#0b5878] hover:enabled:bg-[#e1f0fa]`} disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
+        {pageList(page, pages).map((p, i) => p === "…"
+          ? <span key={"e" + i} className="px-1 text-[#8a97a6]" aria-hidden>…</span>
+          : <button key={p} onClick={() => setPage(p)} aria-current={p === page ? "page" : undefined} aria-label={`Page ${p}`}
+              className={`${btn} ${p === page ? "bg-[#1cabe2] text-[#06243a]" : "text-[#3a4a5c] hover:bg-[#e1f0fa]"}`}>{p}</button>)}
+        <button className={`${btn} text-[#0b5878] hover:enabled:bg-[#e1f0fa]`} disabled={page === pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight className="w-4 h-4" aria-hidden /></button>
+      </div>
+    </nav>
+  );
+}
+
+
+/* Coloured status pill for statuses that are not opportunity statuses (invoices, data updates, mail). */
+export type Tone = "ok" | "info" | "warn" | "alert" | "bad" | "muted";
+const TONE: Record<Tone, string> = {
+  ok: "bg-[#dff3e8] text-[#00693a]", info: "bg-[#e3f4fb] text-[#0b6d96]", warn: "bg-[#fff4cf] text-[#8a5a00]",
+  alert: "bg-[#fde6d8] text-[#b4440c]", bad: "bg-[#fbe3e1] text-[#b3261e]", muted: "bg-[#eef1f5] text-[#5c7490]",
+};
+export function TonePill({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone]}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{children}</span>;
+}
+
+/* Search box with an optional filter select, shared by the case lists. */
+export function ListToolbar({ id, q, setQ, placeholder, filter, extra }: {
+  id: string; q: string; setQ: (v: string) => void; placeholder: string;
+  filter?: { label: string; value: string; set: (v: string) => void; options: [string, string][] }; extra?: ReactNode;
+}) {
+  return (
+    <Card className="p-4 flex items-center gap-4 flex-wrap">
+      <div className="relative flex-1 min-w-[240px] max-w-xl">
+        <label htmlFor={id} className="sr-only">{placeholder}</label>
+        <input id={id} className={inputCls() + " pr-9"} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} />
+        <Search className="w-4 h-4 text-[#888] absolute right-3 top-1/2 -translate-y-1/2" aria-hidden />
+      </div>
+      <div className="flex items-center gap-3 ml-auto flex-wrap">
+        {extra}
+        {filter && (
+          <div className="flex items-center gap-2">
+            <label htmlFor={id + "-f"} className="text-sm text-[#37495f]">{filter.label}</label>
+            <select id={id + "-f"} className={inputCls() + " !w-auto"} value={filter.value} onChange={e => filter.set(e.target.value)}>
+              {filter.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>)}
+      </div>
+    </Card>
+  );
+}
+
+/* Overview card: a count, what it means, and where it leads. */
+export function StatCard({ label, count, hint, tone = "info", onClick }: { label: string; count: number; hint: string; tone?: "info" | "alert" | "ok" | "muted"; onClick: () => void }) {
+  const ring = { info: "hover:border-[#1cabe2]", alert: "border-[#f4c9ae] bg-[#fff8f3] hover:border-[#e87a1e]", ok: "hover:border-[#00833d]", muted: "hover:border-[#9fb3c4]" }[tone];
+  const num = { info: "text-[#0f1f38]", alert: "text-[#b4440c]", ok: "text-[#0f1f38]", muted: "text-[#0f1f38]" }[tone];
+  return (
+    <button onClick={onClick} className={`text-left bg-white rounded-xl border border-[rgba(0,0,0,0.08)] px-5 py-4 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[#1cabe2] ${ring}`} style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
+      <span className={`block text-3xl font-extrabold tabular-nums leading-none ${num}`}>{count}</span>
+      <span className="block text-sm font-semibold text-[#1a2942] mt-2">{label}</span>
+      <span className="block text-xs text-[#6b7c8e] mt-0.5">{hint}</span>
+    </button>
   );
 }

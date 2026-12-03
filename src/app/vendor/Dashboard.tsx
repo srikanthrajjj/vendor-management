@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Clock, FilePen, FileText, Handshake, LayoutGrid, MessageSquareWarning, Receipt } from "lucide-react";
 import heroImg from "@/assets/hero-child.png";
-import { OPPS, Opp, VENDOR, isActiveContract, actionItems, closingSoon, countdown, fmtDate, isClosed, startResponse, statusOf, useVendor } from "./store";
+import { OPPS, Opp, VENDOR, invCounts, isActiveContract, actionItems, closingSoon, countdown, fmtDate, isClosed, startResponse, statusOf, useVendor } from "./store";
 import { Btn, CYAN, Nav, StatusPill } from "./ui";
 
 const panel = "bg-white/90 rounded-2xl border border-[rgba(28,120,170,0.14)] backdrop-blur-sm";
@@ -60,13 +60,14 @@ export default function Dashboard({ go }: { go: Nav }) {
   const open = OPPS.filter(o => !isClosed(o)).sort((a, b) => +a.deadline - +b.deadline);
   const mine = OPPS.filter(o => s.resp[o.id]);
   const fresh = mine.length === 0;
+  const inv = invCounts(s);
   const submitted = mine.some(o => s.resp[o.id].status !== "Draft");
 
   const stats: { label: string; n: number; Icon: typeof LayoutGrid; to: string; hi?: boolean }[] = [
     { label: "Open opportunities", n: open.length, Icon: LayoutGrid, to: "opportunities", hi: true },
     { label: "My applications", n: mine.length, Icon: FileText, to: "applications" },
     { label: "Active contracts", n: s.contracts.filter(isActiveContract).length, Icon: Handshake, to: "contracts" },
-    { label: "Pending invoices", n: 0, Icon: Receipt, to: "" },
+    { label: "Pending invoices", n: inv.mine + inv.unicef, Icon: Receipt, to: "invoices" },
   ];
   const steps = [
     { t: "Create your vendor account", d: "", done: true, to: "" },
@@ -89,8 +90,19 @@ export default function Dashboard({ go }: { go: Nav }) {
       </section>
 
       <div className="px-8 flex flex-col gap-5">
-        {/* Get started / Action needed */}
-        {fresh ? (
+        {/* Action needed (any time something waits on the vendor), then Get started for a first-time vendor */}
+        {actions.length > 0 && (
+          <section className={`${panel} border-[#f4c9ae] px-6 py-4`} style={panelShadow}>
+            <h2 className="text-base font-bold text-[#0f1f38] mb-1">Action needed <span className="text-xs font-medium text-[#6b7c8e]">· {actions.length} waiting on you</span></h2>
+            <ul>{actions.map(a => (
+              <li key={a.kind + a.oppId + (a.nav?.[1] ?? "")} className="flex items-center gap-4 py-3 border-t first:border-0 border-[rgba(0,0,0,0.07)]">
+                <span className={`w-9 h-9 rounded-xl grid place-items-center flex-shrink-0 ${a.kind === "clarify" || a.kind === "invoice" ? "bg-[#fde6d8] text-[#b4440c]" : "bg-[#e6eaf7] text-[#374ea2]"}`}>{a.kind === "clarify" ? <MessageSquareWarning className="w-4 h-4" aria-hidden /> : <FilePen className="w-4 h-4" aria-hidden />}</span>
+                <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942] truncate">{a.title}</p><p className="text-xs text-[#6b7c8e] truncate">{a.detail}</p></div>
+                <Btn size="sm" variant={a.kind === "clarify" || a.kind === "invoice" ? "primary" : "secondary"} onClick={() => (a.nav ? go(...a.nav) : go("opportunities", a.oppId, a.tab))}>{a.cta}</Btn>
+              </li>))}</ul>
+          </section>
+        )}
+        {fresh && (
           <section className={`${panel} flex items-center gap-6 px-8 py-5 flex-wrap`} style={{ ...panelShadow, background: "linear-gradient(100deg,#e4f3fc,#f4fafe)" }}>
             <Clipboard />
             <div className="flex-1 min-w-[260px]">
@@ -98,16 +110,6 @@ export default function Dashboard({ go }: { go: Nav }) {
               <p className="text-sm text-[#37495f] mt-1">Browse open procurement opportunities and submit your first application to work with UNICEF. We will guide you through each step.</p>
               <Btn className="mt-4 !px-5 !py-2.5" onClick={() => go("opportunities")}>Browse opportunities <ArrowRight className="w-4 h-4" aria-hidden /></Btn>
             </div>
-          </section>
-        ) : actions.length > 0 && (
-          <section className={`${panel} border-[#f4c9ae] px-6 py-4`} style={panelShadow}>
-            <h2 className="text-base font-bold text-[#0f1f38] mb-1">Action needed <span className="text-xs font-medium text-[#6b7c8e]">· {actions.length} waiting on you</span></h2>
-            <ul>{actions.map(a => (
-              <li key={a.kind + a.oppId} className="flex items-center gap-4 py-3 border-t first:border-0 border-[rgba(0,0,0,0.07)]">
-                <span className={`w-9 h-9 rounded-xl grid place-items-center flex-shrink-0 ${a.kind === "clarify" ? "bg-[#fde6d8] text-[#b4440c]" : "bg-[#e6eaf7] text-[#374ea2]"}`}>{a.kind === "clarify" ? <MessageSquareWarning className="w-4 h-4" aria-hidden /> : <FilePen className="w-4 h-4" aria-hidden />}</span>
-                <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942] truncate">{a.title}</p><p className="text-xs text-[#6b7c8e] truncate">{a.detail}</p></div>
-                <Btn size="sm" variant={a.kind === "clarify" ? "primary" : "secondary"} onClick={() => go("opportunities", a.oppId, a.tab)}>{a.cta}</Btn>
-              </li>))}</ul>
           </section>
         )}
 

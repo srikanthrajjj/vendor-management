@@ -7,11 +7,11 @@ import {
   Bell, FileText, User, Briefcase, ChevronRight, ChevronDown,
   Plus, Info, Eye, MoreVertical, Landmark, X, HelpCircle,
   Upload, Pencil, RefreshCw, CheckCircle2, ArrowRight, Check, Trash2, AlertTriangle,
-  Home, Megaphone, ClipboardList, FileSignature,
+  Home, Megaphone, ClipboardList, FileSignature, Receipt,
 } from "lucide-react";
 import VendorModule from "@/app/vendor";
 import ProfileSection, { HeaderAction, PROFILE_SUB } from "@/app/vendor/Profile";
-import { actionItems, unreadCount, useVendor } from "@/app/vendor/store";
+import { actionItems, addDataUpdate, allUnread, duCounts, invCounts, unreadByKind, useVendor } from "@/app/vendor/store";
 
 const CYAN = "#1cabe2";
 const NAVY = "#1a3055";
@@ -60,7 +60,9 @@ const navItems = [
   { id: "opportunities", label: "Opportunities", icon: Megaphone },
   { id: "applications", label: "My Applications", icon: ClipboardList },
   { id: "contracts", label: "My Contracts", icon: FileSignature, children: [{ label: "Active", key: "active", live: true }, { label: "Expired", key: "expired", live: true }] },
-  { id: "notifications", label: "My Notifications", icon: Bell },
+  { id: "invoices", label: "My Invoices", icon: Receipt, children: [{ label: "Submit new invoice", key: "submit", live: true }, { label: "Pending my action", key: "mine", live: true }, { label: "Pending UNICEF action", key: "unicef", live: true }, { label: "Closed invoices", key: "closed", live: true }] },
+  { id: "notifications", label: "My Notifications", icon: Bell, children: [{ label: "Opportunities", key: "opportunities", live: true }, { label: "Invoices", key: "invoices", live: true }, { label: "Cases", key: "cases", live: true }] },
+  { id: "dataupdates", label: "My Data Updates", icon: RefreshCw, children: [{ label: "Open", key: "open", live: true }, { label: "Completed", key: "completed", live: true }, { label: "Rejected", key: "rejected", live: true }, { label: "Suspended", key: "suspended", live: true }] },
   { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: true })) },
 ];
 
@@ -590,14 +592,21 @@ export default function App() {
   const [oppId, setOppId] = useState<string | null>(null);
   const [oppTab, setOppTab] = useState("tender");
   const vendor = useVendor();
-  const badges: Record<string, number> = { applications: actionItems(vendor).filter(a => a.kind !== "closing").length, notifications: unreadCount(vendor) };
+  const inv = invCounts(vendor), du = duCounts(vendor), unread = unreadByKind(vendor);
+  const badges: Record<string, number> = { applications: actionItems(vendor).filter(a => a.kind === "clarify" || a.kind === "draft").length, notifications: allUnread(vendor), invoices: inv.mine, dataupdates: du.suspended + du.rejected };
+  // Counts shown beside sub-menu items. Orange means it needs you.
+  const childCounts: Record<string, [number, boolean]> = {
+    "invoices.mine": [inv.mine, true], "invoices.unicef": [inv.unicef, false], "invoices.closed": [inv.closed, false],
+    "notifications.opportunities": [unread.opps, true], "notifications.invoices": [unread.invoices, true], "notifications.cases": [unread.cases, true],
+    "dataupdates.open": [du.open, false], "dataupdates.completed": [du.completed, false], "dataupdates.rejected": [du.rejected, true], "dataupdates.suspended": [du.suspended, true],
+  };
   function go(section: string, id?: string | null, tab?: string) {
     setActiveNav(section); setOppId(id ?? null); setOppTab(tab ?? "tender");
   }
   const [activeSubNav, setActiveSubNav] = useState("Banking");
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   // A sub-menu opens when you land on its section and closes when you leave; clicking the header toggles it.
-  useEffect(() => { setOpenGroup(activeNav === "profile" || activeNav === "contracts" ? activeNav : null); }, [activeNav]);
+  useEffect(() => { setOpenGroup(["profile", "contracts", "invoices", "notifications", "dataupdates"].includes(activeNav) ? activeNav : null); }, [activeNav]);
   const [banks, setBanks] = useState<BankEntry[]>(INITIAL_BANKS);
 
   const [showAddBank, setShowAddBank] = useState(false);
@@ -611,6 +620,9 @@ export default function App() {
   const removedBanks = banks.filter(b => b.status === "removed" || b.status === "pending_reinstatement");
   const canAddBank = activeBanks.length < 2;
 
+  const maskAcct = (a: string) => "XXXXXXX" + a.replace(/\D/g, "").slice(-4);
+  const bankCase = (title: string, changes: { label: string; from: string; to: string }[]) => addDataUpdate({ title, area: "Banking", changes });
+
   function handleAddBank(data: FormData) {
     const newBank: BankEntry = {
       id: nextId++, name: data.bankName, account: data.bankAccount,
@@ -620,7 +632,7 @@ export default function App() {
       swiftCode: data.swiftCode, iban: data.iban, country: data.bankCountry,
     };
     setBanks(prev => [...prev, newBank]);
-    const caseNumber = generateCaseNumber();
+    const caseNumber = bankCase("Bank account added", [{ label: "Bank name", from: "—", to: data.bankName }, { label: "Account number", from: "—", to: maskAcct(data.bankAccount) }]);
     toast.success(`Your request to add a new bank account has been submitted. Case number: ${caseNumber}. This may take 2-3 business days for verification and approval.`);
   }
 
@@ -633,7 +645,7 @@ export default function App() {
       swiftCode: data.swiftCode, iban: data.iban, country: data.bankCountry,
     };
     setBanks(prev => [...prev, newBank]);
-    const caseNumber = generateCaseNumber();
+    const caseNumber = bankCase("Bank account added", [{ label: "Bank name", from: "—", to: data.bankName }, { label: "Account number", from: "—", to: maskAcct(data.bankAccount) }]);
     toast.success(`Your request to add a new bank account has been submitted. Case number: ${caseNumber}. This may take 2-3 business days for verification and approval.`);
     setAddNewForReplace(null);
     setReplaceBank(newBank);
@@ -647,7 +659,7 @@ export default function App() {
       accountHolder: data.accountHolder, routingNo: data.routingNo,
       swiftCode: data.swiftCode, iban: data.iban, country: data.bankCountry,
     } : b));
-    const caseNumber = generateCaseNumber();
+    const caseNumber = bankCase("Bank account updated", [{ label: "Bank name", from: editBank.name, to: data.bankName }, { label: "Account number", from: editBank.account, to: maskAcct(data.bankAccount) }]);
     toast.success(`Your request to update bank account has been submitted. Case number: ${caseNumber}`);
   }
 
@@ -657,7 +669,7 @@ export default function App() {
       setBanks(prev => prev.filter(b => b.id !== id));
     } else {
       setBanks(prev => prev.map(b => b.id === id ? { ...b, status: "removed", isDefault: false } : b));
-      const caseNumber = generateCaseNumber();
+      const caseNumber = bankCase("Bank account removed", [{ label: "Bank account", from: `${bank?.name} ${bank?.account}`, to: "Removed" }]);
       toast.success(`Your request to remove bank account has been submitted. Case number: ${caseNumber}`);
     }
   }
@@ -665,7 +677,8 @@ export default function App() {
   function handleReinstate(id: number) {
     if (activeBanks.length >= 2) return;
     setBanks(prev => prev.map(b => b.id === id ? { ...b, status: "pending_reinstatement" as const } : b));
-    const caseNumber = generateCaseNumber();
+    const bank = banks.find(b => b.id === id);
+    const caseNumber = bankCase("Bank account reinstated", [{ label: "Bank account", from: "Removed", to: `${bank?.name} ${bank?.account}` }]);
     toast.success(`Your request to reinstate bank account has been submitted. Case number: ${caseNumber}`);
   }
 
@@ -678,7 +691,8 @@ export default function App() {
       // If replacementId is a number the bank is already active — no status change needed
       return updated;
     });
-    const caseNumber = generateCaseNumber();
+    const from = banks.find(b => b.id === targetId), to = banks.find(b => b.id === replacementId);
+    const caseNumber = bankCase("Bank details replacement", [{ label: "Bank account", from: `${from?.name} ${from?.account}`, to: `${to?.name} ${to?.account}` }]);
     toast.success(`Your request to replace bank account has been submitted. Case number: ${caseNumber}`);
   }
 
@@ -721,7 +735,7 @@ export default function App() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* ── Sidebar ── */}
-        <aside className="flex-shrink-0 bg-white border-r border-[rgba(0,0,0,0.08)] flex flex-col overflow-y-auto no-scrollbar" style={{ width: "220px", boxShadow: "1px 0 4px rgba(0,0,0,0.04)" }}>
+        <aside className="flex-shrink-0 bg-white border-r border-[rgba(0,0,0,0.08)] flex flex-col overflow-y-auto no-scrollbar" style={{ width: "252px", boxShadow: "1px 0 4px rgba(0,0,0,0.04)" }}>
           <nav className="flex-1 py-3">
             {navItems.map(item => {
               const Icon = item.icon;
@@ -742,17 +756,19 @@ export default function App() {
                   {hasChildren && isExpanded && (
                     <ul className="pb-1 pt-0.5">
                       {item.children!.map(child => {
-                        const isChildActive = child.live && (item.id === "contracts" ? (oppTab === "expired" ? "expired" : "active") === child.key : activeSubNav === child.key);
+                        const isChildActive = child.live && (item.id === "contracts" ? (oppTab === "expired" ? "expired" : "active") === child.key : item.id === "profile" ? activeSubNav === child.key : oppTab === child.key);
+                        const cc = childCounts[`${item.id}.${child.key}`];
                         return child.live ? (
                           <li key={child.key}>
-                            <button onClick={() => { if (item.id === "contracts") go("contracts", null, child.key); else { setActiveNav(item.id); setActiveSubNav(child.key); } }}
-                              className="mx-3 w-[calc(100%-1.5rem)] text-left text-[13px] rounded-lg pl-[3.1rem] pr-3 py-2 transition-colors hover:bg-[#f1f7fb]"
+                            <button onClick={() => { if (item.id !== "profile") go(item.id, null, child.key); else { setActiveNav(item.id); setActiveSubNav(child.key); } }}
+                              className="mx-3 w-[calc(100%-1.5rem)] text-left text-[13px] rounded-lg pl-[2.9rem] pr-3 py-2 transition-colors hover:bg-[#f1f7fb] flex items-center gap-2"
                               style={{ color: isChildActive ? "#0b5878" : "#3a4a5c", fontWeight: isChildActive ? 600 : 500, backgroundColor: isChildActive ? "#e1f0fa" : undefined }}>
-                              {child.label}
+                              <span className="flex-1">{child.label}</span>
+                              {cc && cc[0] > 0 && <span className={`min-w-[20px] h-[18px] px-1.5 rounded-full text-[10px] font-bold grid place-items-center ${cc[1] ? "bg-[#e87a1e] text-white" : "bg-[#e3ebf2] text-[#4a5e72]"}`} aria-label={`${cc[0]} items`}>{cc[0]}</span>}
                             </button>
                           </li>
                         ) : (
-                          <li key={child.key} className="mx-3 text-[13px] pl-[3.1rem] pr-3 py-2 text-[#8a97a6] cursor-default select-none">{child.label}</li>
+                          <li key={child.key} className="mx-3 text-[13px] pl-[2.9rem] pr-3 py-2 text-[#8a97a6] cursor-default select-none">{child.label}</li>
                         );
                       })}
                     </ul>

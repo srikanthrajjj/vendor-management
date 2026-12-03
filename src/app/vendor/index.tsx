@@ -5,6 +5,8 @@ import OpportunityDetail from "./OpportunityDetail";
 import MyApplications from "./MyApplications";
 import Notifications from "./Notifications";
 import Contracts from "./Contracts";
+import Invoices from "./Invoices";
+import DataUpdates from "./DataUpdates";
 import { oppById } from "./store";
 import { Card, Empty, Nav, PageHeader } from "./ui";
 
@@ -18,7 +20,9 @@ export default function VendorModule({ section, oppId, tab, go }: { section: str
   if (section === "dashboard") body = <Dashboard go={go} />;
   else if (section === "opportunities") body = o ? <OpportunityDetail o={o} tab={tab} go={go} /> : <OpportunityList go={go} />;
   else if (section === "applications") body = <MyApplications go={go} />;
-  else if (section === "notifications") body = <Notifications go={go} />;
+  else if (section === "notifications") body = <Notifications tab={tab} go={go} />;
+  else if (section === "invoices") body = <Invoices tab={tab} focus={oppId} go={go} />;
+  else if (section === "dataupdates") body = <DataUpdates tab={tab} focus={oppId} go={go} />;
   else if (section === "contracts") body = <Contracts tab={tab} />;
   else body = (
     <>
