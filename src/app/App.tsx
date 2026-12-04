@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import ImportedHeader, { HeaderInfo } from "@/imports/Header";
 import HMModule from "@/app/vendor/HM";
+import Landing from "@/app/vendor/Landing";
 import { toast } from "sonner";
 import { Toaster } from "sonner";
 import {
@@ -606,6 +607,7 @@ export default function App() {
   const inv = invCounts(vendor), du = duCounts(vendor), unread = unreadByKind(vendor);
   const hm = hmCounts(vendor);
   const isHM = role === "hm";
+  const [entered, setEntered] = useState(false);
   const switchRole = (r: "vendor" | "hm") => { if (r === role) return; toast.dismiss(); try { localStorage.setItem("vendor-portal-role", r); } catch { /* ignore */ } setRole(r); setActiveNav(r === "hm" ? "hm-dashboard" : "dashboard"); setOppId(null); setOppTab(r === "hm" ? "all" : "tender"); };
   const badges: Record<string, number> = { "hm-ads": hm.toReview, applications: actionItems(vendor).filter(a => a.kind === "clarify" || a.kind === "draft").length, notifications: allUnread(vendor), invoices: inv.mine, dataupdates: du.suspended + du.rejected };
   // Counts shown beside sub-menu items. Orange means it needs you.
@@ -712,6 +714,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-[#f0f4f8] overflow-hidden" style={{ fontFamily: "'Inter', sans-serif" }}>
+      {!entered && <Landing onPick={r => { switchRole(r); setEntered(true); }} />}
       <Toaster position="top-right" richColors duration={Infinity} closeButton />
 
       {/* Modals */}
