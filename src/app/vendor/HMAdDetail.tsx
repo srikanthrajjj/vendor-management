@@ -1,0 +1,238 @@
+import { Fragment, useEffect, useState } from "react";
+import { Award, FileText, Paperclip, Send } from "lucide-react";
+import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
+import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, TonePill, fail, inputCls, ok } from "./ui";
+import { BidPill, PhasePill } from "./hmUi";
+
+const TABS = [["responses", "Responses"], ["compare", "Compare scores"], ["details", "Details"]] as const;
+const mand = (d: string) => DOCS[d].mandatory;
+const docCount = (o: Opp, b: BidView) => ({ have: o.docs.filter(d => mand(d) && b.docs[d]).length, need: o.docs.filter(mand).length });
+
+export default function HMAdDetail({ id, tab, go }: { id: string; tab: string; go: Nav }) {
+  const s = useVendor();
+  const o = oppById(id);
+  if (!o) return <div className="p-8"><Empty title="Advertisement not found"><Btn onClick={() => go("hm-ads")}>Back to advertisements</Btn></Empty></div>;
+  const bids = bidsFor(s, o.id), phase = adPhase(o), meta = s.adMeta[o.id];
+  const reviewKey = tab.startsWith("review:") ? tab.slice(7) : null;
+  const rb = reviewKey ? bids.find(b => b.key === reviewKey) : null;
+  const t = TABS.some(x => x[0] === tab) ? tab : "responses";
+  const winner = meta?.awardedTo ? bids.find(b => b.key === meta.awardedTo) : null;
+
+  if (rb) return <Review o={o} b={rb} go={go} />;
+  return (
+    <div className="px-8 pt-5 pb-6">
+      <Crumbs items={[{ label: "Advertisements", onClick: () => go("hm-ads") }, { label: o.no }]} />
+      <div className="flex items-start gap-3 flex-wrap mb-4">
+        <h1 className="text-xl font-bold text-[#1a2942] leading-snug flex-1 min-w-[260px]">{o.title}</h1>
+        <PhasePill p={phase} />
+        {phase === "Draft" && <Btn size="sm" onClick={() => go("hm-publish", o.id)}>Edit and publish</Btn>}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        {([["Deadline", fmtDate(o.deadline), phase === "Open" ? countdown(o) : ""], ["Responses", String(bids.length), `${bids.filter(b => b.status === "Applied").length} to review`], ["Budget", `${o.cur} ${o.budget}`, o.type], ["Location", o.loc, o.duration]] as const).map(([k, v, h]) => (
+          <Card key={k} className="px-4 py-3"><p className="text-[11px] text-[#888]">{k}</p><p className="text-sm font-bold text-[#1a2942] truncate">{v}</p><p className="text-[11px] text-[#888] truncate">{h || " "}</p></Card>))}
+      </div>
+      {phase === "Awarded" && meta && (
+        <div className="rounded-xl border border-[#b7e0c8] bg-[#eefaf3] px-5 py-4 mb-5 text-sm text-[#0b4a2c]" role="status">
+          <p className="font-bold flex items-center gap-2"><Award className="w-4 h-4" aria-hidden />Awarded to {winner?.vendor.name ?? "vendor"} · Contract PO {meta.po}</p>
+          <p className="text-xs mt-1">{fmtDate(meta.awardedAt!)} · {meta.justification}</p>
+        </div>)}
+      <div role="tablist" className="flex gap-1 border-b border-[rgba(0,0,0,0.1)] mb-5">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={t === k} onClick={() => go("hm-ads", o.id, k)} className="px-4 py-2.5 text-xs font-bold uppercase tracking-wide -mb-px border-b-[3px]" style={{ color: t === k ? "#1a2942" : "#0b6d96", borderColor: t === k ? "#1cabe2" : "transparent" }}>
+            {label}{k === "responses" && <span className="ml-1.5 text-[#888] font-semibold">{bids.length}</span>}
+          </button>))}
+      </div>
+      {t === "responses" && <Responses o={o} bids={bids} go={go} />}
+      {t === "compare" && <Compare o={o} bids={bids} go={go} />}
+      {t === "details" && <Details o={o} />}
+    </div>
+  );
+}
+
+function Responses({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
+  const s = useVendor();
+  if (!bids.length) return <Card><Empty title="No responses yet">{adPhase(o) === "Draft" ? "Publish the advertisement to start receiving responses." : `Vendors can respond until ${fmtDate(o.deadline)}.`}</Empty></Card>;
+  const cols = "md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1.2fr_80px_90px]";
+  return (
+    <Card className="overflow-hidden">
+      <div className={`hidden md:grid ${cols} gap-x-4 px-5 py-2.5 bg-[#f8fafc] border-b border-[rgba(0,0,0,0.07)] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]`}><span>Vendor</span><span>Submitted</span><span>Mandatory docs</span><span>Status</span><span>Score</span><span /></div>
+      <ul>{bids.map(b => {
+        const c = docCount(o, b), sc = totalScore(o.crit, s.evals[evalKey(o.id, b.key)]);
+        return (
+          <li key={b.key} className={`grid grid-cols-2 ${cols} gap-x-4 gap-y-1 items-center px-5 py-3.5 border-t first:border-0 border-[rgba(0,0,0,0.07)] hover:bg-[#f8fafc]`}>
+            <div className="min-w-0"><p className="text-[13px] font-semibold text-[#1a2942] truncate">{b.vendor.name}{b.isMe && <span className="ml-1.5 text-[10px] font-semibold text-[#0b6d96] bg-[#e3f4fb] rounded-full px-1.5 py-0.5">Live vendor</span>}</p><p className="text-xs text-[#888]">{b.vendor.country}</p></div>
+            <span className="text-[13px] text-[#37495f] tabular-nums justify-self-end md:justify-self-start">{fmtDate(b.submittedAt)}</span>
+            <span className={`text-[13px] tabular-nums ${c.have < c.need ? "text-[#b4440c] font-semibold" : "text-[#37495f]"}`}>{c.have} of {c.need}</span>
+            <span><BidPill s={b.status} /></span>
+            <span className="text-[13px] font-bold text-[#1a2942] tabular-nums">{sc == null ? <span className="text-[#aaa] font-normal">Not scored</span> : `${sc}/100`}</span>
+            <span className="justify-self-end"><Btn size="sm" variant="secondary" onClick={() => go("hm-ads", o.id, "review:" + b.key)}>Review</Btn></span>
+          </li>);
+      })}</ul>
+    </Card>
+  );
+}
+
+function Compare({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
+  const s = useVendor();
+  if (!bids.length) return <Card><Empty title="Nothing to compare yet">Scores appear here once vendors respond and you score them.</Empty></Card>;
+  const rows = bids.map(b => { const ev = s.evals[evalKey(o.id, b.key)]; return { b, ev, total: totalScore(o.crit, ev) }; }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
+  return (
+    <Card className="overflow-x-auto">
+      <table className="w-full text-[13px]">
+        <thead><tr className="bg-[#f8fafc] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]">
+          <th className="text-left px-5 py-2.5">Rank</th><th className="text-left px-3 py-2.5">Vendor</th>
+          {o.crit.map(([n, w]) => <th key={n} className="text-center px-3 py-2.5 normal-case tracking-normal">{n}<span className="block text-[10px] text-[#999] font-normal">{w}%</span></th>)}
+          <th className="text-center px-3 py-2.5">Total</th><th className="text-left px-3 py-2.5">Status</th><th /></tr></thead>
+        <tbody>{rows.map(({ b, ev, total }, i) => (
+          <tr key={b.key} className="border-t border-[rgba(0,0,0,0.07)]">
+            <td className="px-5 py-3 font-bold text-[#1a2942]">{total == null ? "—" : i + 1}</td>
+            <td className="px-3 py-3 font-semibold text-[#1a2942] whitespace-nowrap">{b.vendor.name}</td>
+            {o.crit.map((_, k) => <td key={k} className="px-3 py-3 text-center tabular-nums text-[#37495f]">{ev?.scores[k] ?? <span className="text-[#bbb]">–</span>}</td>)}
+            <td className="px-3 py-3 text-center font-bold tabular-nums text-[#1a2942]">{total ?? <span className="text-[#bbb] font-normal">–</span>}</td>
+            <td className="px-3 py-3"><BidPill s={b.status} /></td>
+            <td className="px-3 py-3"><Btn size="sm" variant="secondary" onClick={() => go("hm-ads", o.id, "review:" + b.key)}>Review</Btn></td>
+          </tr>))}</tbody>
+      </table>
+      <p className="px-5 py-3 text-xs text-[#888] border-t border-[rgba(0,0,0,0.07)]">Each criterion is scored 0 to 10. Total = weighted score out of 100. Ranking only counts fully scored responses.</p>
+    </Card>
+  );
+}
+
+function Details({ o }: { o: Opp }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <Card><CardHead title="Summary" /><p className="px-5 py-4 text-sm text-[#333] leading-relaxed max-w-[72ch]">{o.summary}</p></Card>
+      <Card><CardHead title="Required documents" />
+        <ul className="divide-y divide-[rgba(0,0,0,0.06)]">{o.docs.map(d => <li key={d} className="flex items-center gap-3 px-5 py-3 text-sm"><FileText className="w-4 h-4 text-[#999]" aria-hidden /><span className="flex-1 font-semibold text-[#1a2942]">{DOCS[d].label}</span><TonePill tone={DOCS[d].mandatory ? "alert" : "muted"}>{DOCS[d].mandatory ? "Mandatory" : "Optional"}</TonePill></li>)}</ul></Card>
+      <Card><CardHead title="Evaluation criteria" />
+        <ul className="px-5 py-4 flex flex-col gap-2 text-sm">{o.crit.map(([k, w]) => <li key={k} className="flex justify-between"><span className="text-[#1a2942] font-medium">{k}</span><span className="tabular-nums text-[#555]">{w}%</span></li>)}</ul></Card>
+    </div>
+  );
+}
+
+/* ───────── Review one vendor ───────── */
+function Review({ o, b, go }: { o: Opp; b: BidView; go: Nav }) {
+  const s = useVendor();
+  const ek = evalKey(o.id, b.key), saved = s.evals[ek];
+  const [scores, setScores] = useState<(number | null)[]>(() => o.crit.map((_, i) => saved?.scores[i] ?? null));
+  const [notes, setNotes] = useState(saved?.notes ?? "");
+  const [msg, setMsg] = useState("");
+  const [modal, setModal] = useState(false);
+  useEffect(() => { setScores(o.crit.map((_, i) => saved?.scores[i] ?? null)); setNotes(saved?.notes ?? ""); setMsg(""); }, [b.key]); // eslint-disable-line
+  const draftEv = { scores, notes, at: "" }, total = totalScore(o.crit, draftEv);
+  const dirty = JSON.stringify(scores) !== JSON.stringify(o.crit.map((_, i) => saved?.scores[i] ?? null)) || notes !== (saved?.notes ?? "");
+  const decided = adPhase(o) === "Awarded" || b.status === "Awarded" || b.status === "Not Awarded";
+  const c = docCount(o, b);
+  const save = () => { saveEval(o.id, b.key, scores, notes); ok("Evaluation saved"); };
+  const send = (clar: boolean) => {
+    if (!msg.trim()) return fail("Write a message first.");
+    if (clar) { hmClarify(o.id, b.key, msg.trim()); ok("Clarification requested. The vendor can now update the response."); } else { hmMessage(o.id, b.key, msg.trim()); ok("Message sent"); }
+    setMsg("");
+  };
+  return (
+    <div className="px-8 pt-5 pb-6">
+      <Crumbs items={[{ label: "Advertisements", onClick: () => go("hm-ads") }, { label: o.no, onClick: () => go("hm-ads", o.id, "responses") }, { label: b.vendor.name }]} />
+      <div className="flex items-start gap-3 flex-wrap mb-5">
+        <div className="flex-1 min-w-[260px]"><h1 className="text-xl font-bold text-[#1a2942]">{b.vendor.name}</h1><p className="text-xs text-[#888] mt-0.5">{b.vendor.country} · {b.vendor.contact} · {b.vendor.email} · Submitted {fmtDateTime(b.submittedAt)}</p></div>
+        <BidPill s={b.status} />
+      </div>
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+        <div className="flex flex-col gap-5 min-w-0">
+          <Card>
+            <CardHead title="Documents" sub={`${c.have} of ${c.need} mandatory documents attached`} />
+            <ul className="divide-y divide-[rgba(0,0,0,0.06)]">{o.docs.map(d => { const f = b.docs[d]; return (
+              <li key={d} className="flex items-center gap-3 px-5 py-3">
+                <FileText className="w-4 h-4 text-[#999] flex-shrink-0" aria-hidden />
+                <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942]">{DOCS[d].label}</p><p className="text-xs text-[#888] truncate">{f ? `${f.name} · ${fmtSize(f.size)}` : "Not attached"}</p></div>
+                <TonePill tone={f ? "ok" : DOCS[d].mandatory ? "alert" : "muted"}>{f ? "Attached" : DOCS[d].mandatory ? "Missing" : "Not provided"}</TonePill>
+              </li>); })}</ul>
+          </Card>
+          <Card>
+            <CardHead title="Messages" sub="Comments stay open for the whole process." />
+            <div className="px-5 py-4 flex flex-col gap-3">
+              {b.comments.length === 0 && <p className="text-xs text-[#888] py-2">No messages yet.</p>}
+              {b.comments.map(m => (
+                <div key={m.id} className={`max-w-[80%] rounded-xl px-4 py-2.5 border ${m.by === "hm" ? "self-end bg-[#e9f6fc] border-transparent" : "self-start bg-white border-[rgba(0,0,0,0.1)]"}`}>
+                  <p className="text-[11px] font-bold text-[#1a2942]">{m.by === "hm" ? "You" : b.vendor.name}</p>
+                  <p className="text-sm text-[#333] whitespace-pre-wrap break-words">{m.text}</p>
+                  {m.file && <p className="text-xs mt-1 text-[#0b6d96] flex items-center gap-1"><Paperclip className="w-3 h-3" aria-hidden />{m.file}</p>}
+                  <p className="text-[10px] text-[#999] mt-1">{fmtDateTime(m.at)}</p>
+                </div>))}
+            </div>
+            <div className="px-5 pb-5 pt-4 border-t border-[rgba(0,0,0,0.06)]">
+              <label htmlFor="hm-msg" className="block text-xs font-medium text-[#1a2942] mb-1">Message to vendor</label>
+              <textarea id="hm-msg" rows={3} className={inputCls() + " resize-y"} value={msg} onChange={e => setMsg(e.target.value)} placeholder="Ask a question or request a missing document" />
+              <div className="flex gap-3 mt-3 flex-wrap">
+                <Btn onClick={() => send(true)} disabled={b.status === "Awarded" || b.status === "Not Awarded"}>Request clarification</Btn>
+                <Btn variant="secondary" onClick={() => send(false)}><Send className="w-3.5 h-3.5" aria-hidden />Send message</Btn>
+              </div>
+              <p className="text-[11px] text-[#888] mt-2">Request clarification reopens the vendor's response for 7 days. Send message only adds a comment.</p>
+            </div>
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-5 xl:sticky xl:top-4">
+          <Card>
+            <CardHead title="Evaluation" sub="Score 0 to 10 on each criterion" right={<span className="text-sm font-bold text-[#1a2942] tabular-nums">{total == null ? "—" : total} / 100</span>} />
+            <div className="px-5 py-4 flex flex-col gap-3">
+              {o.crit.map(([n, w], i) => (
+                <div key={n} className="grid grid-cols-[minmax(0,1fr)_96px] gap-3 items-center">
+                  <label htmlFor={`sc-${i}`} className="text-[13px] text-[#1a2942]">{n} <span className="text-[#999] text-xs">{w}%</span></label>
+                  <select id={`sc-${i}`} disabled={decided} className={inputCls()} value={scores[i] ?? ""} onChange={e => setScores(p => p.map((x, k) => (k === i ? (e.target.value === "" ? null : Number(e.target.value)) : x)))}>
+                    <option value="">Not scored</option>{Array.from({ length: 11 }, (_, n2) => <option key={n2} value={n2}>{n2}</option>)}
+                  </select>
+                </div>))}
+              <Field label="Notes" htmlFor="ev-notes"><textarea id="ev-notes" rows={3} disabled={decided} className={inputCls() + " resize-y"} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Private to you. Vendors never see this." /></Field>
+              {!decided && <Btn variant="secondary" onClick={save} disabled={!dirty}>Save evaluation</Btn>}
+            </div>
+          </Card>
+          <Card className="p-5">
+            <h2 className="text-sm font-bold text-[#1a2942] mb-3">Decision</h2>
+            {decided ? <p className="text-xs text-[#555]">{b.status === "Awarded" ? "This vendor was awarded the contract." : b.status === "Not Awarded" ? "This vendor was not awarded." : "This advertisement has been awarded."}</p> : (
+              <div className="flex flex-col gap-2">
+                <Btn onClick={() => { if (dirty) return fail("Save the evaluation first."); if (totalScore(o.crit, saved) == null) return fail("Score every criterion before awarding."); setModal(true); }}><Award className="w-3.5 h-3.5" aria-hidden />Award contract</Btn>
+                {b.status === "Applied" && <Btn variant="secondary" onClick={() => { hmReview(o.id, b.key); ok("Marked as under review"); }}>Mark as under review</Btn>}
+                <Btn variant="secondary" onClick={() => { hmReject(o.id, b.key, msg); setMsg(""); ok("Marked as not awarded"); }}>Not awarded</Btn>
+                <p className="text-[11px] text-[#888]">Awarding makes this vendor the winner and marks all other responses as not awarded.</p>
+              </div>)}
+          </Card>
+        </div>
+      </div>
+      {modal && <AwardModal o={o} b={b} total={totalScore(o.crit, saved)!} close={() => setModal(false)} done={() => go("hm-ads", o.id, "responses")} />}
+    </div>
+  );
+}
+
+function AwardModal({ o, b, total, close, done }: { o: Opp; b: BidView; total: number; close: () => void; done: () => void }) {
+  const s = useVendor();
+  const [just, setJust] = useState(""); const [start, setStart] = useState(fmtIso(addDays(0).toISOString())); const [end, setEnd] = useState(fmtIso(addDays(365).toISOString()));
+  const [tried, setTried] = useState(false);
+  const all = bidsFor(s, o.id).map(x => ({ k: x.key, t: totalScore(o.crit, s.evals[evalKey(o.id, x.key)]) }));
+  const best = Math.max(...all.map(x => x.t ?? -1));
+  const warns = [total < best && "Another response has a higher score. Explain your choice below.", adPhase(o) === "Open" && "The deadline has not passed yet. Awarding now closes the advertisement.", all.some(x => x.t == null && x.k !== b.key) && "Some responses are not scored yet."].filter(Boolean) as string[];
+  const bad = tried && (!just.trim() || end <= start);
+  const confirm = () => {
+    setTried(true);
+    if (!just.trim() || end <= start) return;
+    const po = hmAward(o.id, b.key, { justification: just, start, end });
+    ok(`Awarded to ${b.vendor.name}. Contract PO ${po} created.`, 6000); close(); done();
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Award contract" onKeyDown={e => e.key === "Escape" && close()}>
+      <div className="bg-white rounded-xl w-full max-w-lg p-6 max-h-[90vh] overflow-auto">
+        <h2 className="text-base font-bold text-[#1a2942]">Award to {b.vendor.name}?</h2>
+        <p className="text-xs text-[#888] mt-1 mb-4">Score {total} / 100 · {o.no}</p>
+        {warns.map(w => <p key={w} className="rounded-lg bg-[#fff4cf] text-[#7a5200] text-xs px-3 py-2 mb-2" role="status">{w}</p>)}
+        <div className="flex flex-col gap-4 mt-3">
+          <Field label="Reason for award" required htmlFor="aw-j" error={tried && !just.trim() ? "Add a short reason. It is kept on record." : undefined}><textarea id="aw-j" autoFocus rows={3} className={inputCls(tried && !just.trim()) + " resize-y"} value={just} onChange={e => setJust(e.target.value)} /></Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Contract start" htmlFor="aw-s"><input id="aw-s" type="date" className={inputCls()} value={start} onChange={e => setStart(e.target.value)} /></Field>
+            <Field label="Contract end" htmlFor="aw-e" error={bad && end <= start ? "End must be after start." : undefined}><input id="aw-e" type="date" className={inputCls(bad && end <= start)} value={end} onChange={e => setEnd(e.target.value)} /></Field>
+          </div>
+        </div>
+        <div className="flex gap-3 mt-5 justify-end"><Btn variant="ghost" onClick={close}>Cancel</Btn><Btn onClick={confirm}>Confirm award</Btn></div>
+      </div>
+    </div>
+  );
+}
+void ADS; void Fragment; void money;

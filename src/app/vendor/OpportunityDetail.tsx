@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState } from "react";
 import { CalendarClock, FileText, Globe2, Hash, Paperclip, Send, Timer } from "lucide-react";
 import {
-  CRITERIA, DOCS, Opp, canEdit, countdown, fmtDate, fmtDateTime, isClosed, addComment, startResponse, statusOf, useVendor, closingSoon,
+  DOCS, Opp, canEdit, countdown, fmtDate, fmtDateTime, isClosed, addComment, startResponse, statusOf, useVendor, closingSoon,
 } from "./store";
 import ResponseTab, { HowTo } from "./ResponseTab";
 import { Btn, Card, CardHead, Crumbs, Nav, StatusPill, CYAN, inputCls, ok, fail } from "./ui";
@@ -34,7 +34,7 @@ function TenderTab({ o }: { o: Opp }) {
       <Card>
         <CardHead title="Evaluation criteria" sub="The Hiring Manager decides the award manually using these parameters." />
         <ul className="px-5 py-4 flex flex-col gap-3">
-          {CRITERIA.map(([k, w]) => (
+          {o.crit.map(([k, w]) => (
             <li key={k} className="grid grid-cols-[minmax(0,1fr)_40px_minmax(0,1fr)] items-center gap-3 text-xs">
               <span className="text-[#1a2942] font-medium">{k}</span><span className="text-[#555] tabular-nums">{w}%</span>
               <div className="h-1.5 bg-[#e8eff7] rounded-full overflow-hidden"><div className="h-full" style={{ width: `${w * 2}%`, backgroundColor: CYAN }} /></div>

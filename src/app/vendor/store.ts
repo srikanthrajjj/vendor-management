@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { mailLines, seedInvoices, seedMails, seedUpdates } from "./seedData";
+import { seedBids, seedEvals } from "./hmData";
 
 /* ───────── Types ───────── */
 export type Status =
@@ -12,6 +13,7 @@ export type Opp = {
   id: string; no: string; title: string; loc: string;
   cur: string; budget: string; type: string; duration: string; summary: string;
   docs: string[]; deadline: Date; published: Date;
+  crit: [string, number][]; state: "Draft" | "Published" | "Awarded"; awardedTo?: string;
 };
 export type Comment = { id: string; by: "vendor" | "hm"; text: string; at: string; file?: string };
 export type FileMeta = { name: string; size: number; at: string };
@@ -38,7 +40,18 @@ export type DataUpdate = {
 };
 /* Email-style notifications produced by invoices and data updates. */
 export type Mail = { id: string; kind: "invoices" | "cases"; subject: string; at: string; caseNo: string; read: boolean; lines: string[]; link?: { section: string; id: string; tab: string } };
-export type State = { v: 4; resp: Record<string, Resp>; notes: Note[]; contracts: Contract[]; pre: Record<string, Comment[]>; invoices: Invoice[]; updates: DataUpdate[]; mails: Mail[] };
+/* Hiring Manager side */
+export type Vendor = { key: string; name: string; country: string; contact: string; email: string };
+export type BidStatus = "Applied" | "Under Review" | "Need Clarification" | "Awarded" | "Not Awarded";
+export type Bid = { adId: string; vendor: Vendor; submittedAt: string; docs: Record<string, FileMeta>; status: BidStatus; replyBy: string | null; comments: Comment[] };
+export type Eval = { scores: (number | null)[]; notes: string; at: string };
+export type AdRecord = Omit<Opp, "deadline" | "published"> & { deadline: string; published: string };
+export type AdMeta = { state: Opp["state"]; awardedTo?: string; awardedAt?: string; justification?: string; po?: string };
+export const ME: Vendor = { key: "me", name: "Smile Ventures Pvt Ltd", country: "India", contact: "Shirin Haghi", email: "shirin.haghi@smileventures.example" };
+export type State = {
+  v: 5; resp: Record<string, Resp>; notes: Note[]; contracts: Contract[]; pre: Record<string, Comment[]>; invoices: Invoice[]; updates: DataUpdate[]; mails: Mail[];
+  ads: AdRecord[]; adMeta: Record<string, AdMeta>; bids: Bid[]; evals: Record<string, Eval>;
+};
 
 /* ───────── Reference data ───────── */
 export const DOCS: Record<string, DocDef> = {
@@ -75,8 +88,17 @@ const RAW = [
     summary: "Supply and delivery of diagnostic and maternal-health equipment for primary health centres, including installation, calibration and biomedical technician training.",
     docs: ["tech", "fin", "reg", "tax", "coc", "cert"] },
 ];
-export const OPPS: Opp[] = RAW.map(({ pub, due, ...o }) => ({ ...o, published: addDays(pub), deadline: addDays(due) }));
-export const oppById = (id: string | null | undefined) => OPPS.find(o => o.id === id);
+const BASE_ADS: Opp[] = RAW.map(({ pub, due, ...o }) => ({ ...o, published: addDays(pub), deadline: addDays(due), crit: CRITERIA, state: "Published" as const }));
+/** ADS holds every advertisement (the Hiring Manager sees drafts); OPPS is what vendors can see. Both are rebuilt in place on every state change. */
+export const ADS: Opp[] = [];
+export const OPPS: Opp[] = [];
+export const oppById = (id: string | null | undefined) => ADS.find(o => o.id === id);
+function syncAds(s: State) {
+  const base = BASE_ADS.map(o => ({ ...o, ...(s.adMeta[o.id] ? { state: s.adMeta[o.id].state, awardedTo: s.adMeta[o.id].awardedTo } : {}) }));
+  const mine: Opp[] = s.ads.map(a => ({ ...a, deadline: new Date(a.deadline), published: new Date(a.published) }));
+  ADS.length = 0; ADS.push(...base, ...mine);
+  OPPS.length = 0; OPPS.push(...ADS.filter(o => o.state !== "Draft"));
+}
 
 /* ───────── Seed ───────── */
 const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
@@ -94,13 +116,14 @@ function seedContracts(): Contract[] {
 }
 function seedExtras() {
   const invoices = seedInvoices(), updates = seedUpdates();
-  return { invoices, updates, mails: seedMails(VENDOR.name, invoices, updates) };
+  const bids = seedBids(BASE_ADS, d => DOCS[d].label);
+  return { invoices, updates, mails: seedMails(VENDOR.name, invoices, updates), ads: [] as AdRecord[], adMeta: {} as Record<string, AdMeta>, bids, evals: seedEvals(bids, CRITERIA.length) };
 }
 function seed(sample = false): State {
   const f = (name: string, size: number, d: number): FileMeta => ({ name, size, at: ago(d) });
-  if (!sample) return { v: 4, contracts: seedContracts(), pre: {}, resp: {}, notes: [], ...seedExtras() };
+  if (!sample) return { v: 5, contracts: seedContracts(), pre: {}, resp: {}, notes: [], ...seedExtras() };
   return {
-    v: 4, contracts: seedContracts(), pre: {}, ...seedExtras(),
+    v: 5, contracts: seedContracts(), pre: {}, ...seedExtras(),
     resp: {
       adv0001121: {
         status: "Under Review",
@@ -121,15 +144,16 @@ function seed(sample = false): State {
 }
 
 /* ───────── Store ───────── */
-const KEY = "vendor-portal-v7";
+const KEY = "vendor-portal-v8";
 function load(): State {
-  try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 4) return p; } } catch { /* ignore */ }
+  try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (p?.v === 5) return p; } } catch { /* ignore */ }
   return seed();
 }
 let state: State = load();
+syncAds(state);
 const subs = new Set<() => void>();
 function commit(fn: (s: State) => void) {
-  const next = structuredClone(state); fn(next); state = next;
+  const next = structuredClone(state); fn(next); syncAds(next); state = next;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
   subs.forEach(f => f());
 }
@@ -138,7 +162,7 @@ export function useVendor(): State {
 }
 
 /* ───────── Selectors / helpers ───────── */
-export const isClosed = (o: Opp) => o.deadline.getTime() < addDays(0).getTime();
+export const isClosed = (o: Opp) => o.state === "Awarded" || o.deadline.getTime() < addDays(0).getTime();
 export const statusOf = (o: Opp, s: State): Status => s.resp[o.id]?.status ?? (isClosed(o) ? "Closed" : "Available");
 export const canEdit = (r?: Resp) => !!r && (r.status === "Draft" || r.status === "Need Clarification");
 export const daysLeft = (o: Opp) => Math.round((o.deadline.getTime() - addDays(0).getTime()) / DAY);
@@ -260,3 +284,90 @@ export function addDataUpdate(d: { title: string; area: string; changes: DataUpd
 }
 export function markMailRead(id: string) { commit(s => { const m = s.mails.find(x => x.id === id); if (m) m.read = true; }); }
 export function markMailsRead(kind: "invoices" | "cases") { commit(s => s.mails.forEach(m => { if (m.kind === kind) m.read = true; })); }
+
+/* ───────── Hiring Manager ───────── */
+export type BidView = { key: string; vendor: Vendor; submittedAt: string; docs: Record<string, FileMeta>; status: BidStatus; replyBy: string | null; comments: Comment[]; isMe: boolean };
+/** Every vendor that has submitted a response to this advertisement, including the signed-in vendor. */
+export function bidsFor(s: State, adId: string): BidView[] {
+  const out: BidView[] = s.bids.filter(b => b.adId === adId).map(b => ({ key: b.vendor.key, vendor: b.vendor, submittedAt: b.submittedAt, docs: b.docs, status: b.status, replyBy: b.replyBy, comments: b.comments, isMe: false }));
+  const r = s.resp[adId];
+  if (r && r.status !== "Draft" && r.submittedAt) out.push({ key: ME.key, vendor: ME, submittedAt: r.submittedAt, docs: r.docs, status: r.status as BidStatus, replyBy: r.replyBy, comments: r.comments, isMe: true });
+  return out.sort((a, b) => +new Date(b.submittedAt) - +new Date(a.submittedAt));
+}
+export const evalKey = (adId: string, key: string) => `${adId}|${key}`;
+/** Weighted score out of 100, or null until every criterion has a score. */
+export function totalScore(crit: [string, number][], ev?: Eval): number | null {
+  if (!ev || ev.scores.length < crit.length || ev.scores.some((x, i) => i < crit.length && x == null)) return null;
+  return Math.round(crit.reduce((n, [, w], i) => n + (ev.scores[i] as number) * w / 10, 0) * 10) / 10;
+}
+export type AdPhase = "Draft" | "Open" | "Evaluating" | "Awarded";
+export const adPhase = (o: Opp): AdPhase => (o.state === "Draft" ? "Draft" : o.state === "Awarded" ? "Awarded" : o.deadline.getTime() < addDays(0).getTime() ? "Evaluating" : "Open");
+export function hmCounts(s: State) {
+  const toReview = ADS.reduce((n, o) => n + bidsFor(s, o.id).filter(b => b.status === "Applied").length, 0);
+  const waiting = ADS.reduce((n, o) => n + bidsFor(s, o.id).filter(b => b.status === "Need Clarification").length, 0);
+  return { open: ADS.filter(o => adPhase(o) === "Open").length, toReview, waiting, evaluating: ADS.filter(o => adPhase(o) === "Evaluating").length, awarded: ADS.filter(o => adPhase(o) === "Awarded").length, drafts: ADS.filter(o => adPhase(o) === "Draft").length };
+}
+
+export type AdDraft = { id?: string; title: string; loc: string; cur: string; budget: string; type: string; duration: string; summary: string; docs: string[]; crit: [string, number][]; deadline: string };
+export function saveAd(d: AdDraft, publish: boolean): string {
+  let id = d.id || "";
+  commit(s => {
+    if (!id) {
+      const nums = ADS.map(o => parseInt(o.no.replace(/\D/g, ""), 10) || 0);
+      const n = Math.max(1200, ...nums) + 1;
+      id = "adv" + String(n).padStart(7, "0");
+    }
+    const prev = s.ads.find(a => a.id === id);
+    const rec: AdRecord = { id, no: id.toUpperCase(), title: d.title.trim(), loc: d.loc.trim(), cur: d.cur, budget: d.budget.trim(), type: d.type, duration: d.duration.trim(), summary: d.summary.trim(), docs: d.docs, crit: d.crit,
+      deadline: new Date(d.deadline + "T23:59:00").toISOString(), published: prev && prev.state !== "Draft" ? prev.published : new Date().toISOString(), state: publish ? "Published" : "Draft" };
+    if (prev) Object.assign(prev, rec); else s.ads.unshift(rec);
+  });
+  return id;
+}
+
+const hmNote = (s: State, adId: string, text: string, tab: Note["tab"]) => note(s, adId, text, tab);
+function setBid(s: State, adId: string, key: string, fn: (b: { status: BidStatus; replyBy: string | null; comments: Comment[] }) => void, historyText?: string) {
+  if (key === ME.key) { const r = s.resp[adId]; if (!r) return; const b = { status: r.status as BidStatus, replyBy: r.replyBy, comments: r.comments }; fn(b); r.status = b.status as Resp["status"]; r.replyBy = b.replyBy; if (historyText) hist(r, historyText); }
+  else { const b = s.bids.find(x => x.adId === adId && x.vendor.key === key); if (b) fn(b); }
+}
+const hmComment = (text: string): Comment => ({ id: Math.random().toString(36).slice(2), by: "hm", text, at: new Date().toISOString() });
+
+export function saveEval(adId: string, key: string, scores: (number | null)[], notes: string) {
+  commit(s => { s.evals[evalKey(adId, key)] = { scores, notes, at: new Date().toISOString() }; });
+}
+export function hmReview(adId: string, key: string) {
+  commit(s => { setBid(s, adId, key, b => { if (b.status === "Applied") b.status = "Under Review"; }, "Status changed to Under Review"); if (key === ME.key) hmNote(s, adId, `${oppById(adId)?.no} is now under review`, "response"); });
+}
+export function hmClarify(adId: string, key: string, message: string) {
+  commit(s => {
+    setBid(s, adId, key, b => { b.status = "Need Clarification"; b.replyBy = new Date(Date.now() + 7 * DAY).toISOString(); b.comments.push(hmComment(message)); }, "Hiring Manager requested clarification");
+    if (key === ME.key) hmNote(s, adId, `Clarification requested on ${oppById(adId)?.no}`, "clarifications");
+  });
+}
+export function hmMessage(adId: string, key: string, message: string) {
+  commit(s => { setBid(s, adId, key, b => { b.comments.push(hmComment(message)); }, "Hiring Manager commented"); if (key === ME.key) hmNote(s, adId, `New comment from Hiring Manager on ${oppById(adId)?.no}`, "clarifications"); });
+}
+export function hmReject(adId: string, key: string, reason: string) {
+  commit(s => {
+    setBid(s, adId, key, b => { b.status = "Not Awarded"; b.replyBy = null; if (reason.trim()) b.comments.push(hmComment(reason.trim())); }, "Status changed to Not Awarded");
+    if (key === ME.key) hmNote(s, adId, `${oppById(adId)?.no} was not awarded to your proposal`, "response");
+  });
+}
+/** Manual award: one winner, everyone else is not awarded, and a contract is created when the winner is the signed-in vendor. */
+export function hmAward(adId: string, key: string, a: { justification: string; start: string; end: string }): string {
+  let po = "";
+  commit(s => {
+    const o = oppById(adId); if (!o) return;
+    po = "0043" + String(Math.floor(100000 + Math.random() * 899999));
+    s.adMeta[adId] = { state: "Awarded", awardedTo: key, awardedAt: new Date().toISOString(), justification: a.justification.trim(), po };
+    bidsFor(s, adId).forEach(b => {
+      if (b.key === key) setBid(s, adId, b.key, x => { x.status = "Awarded"; x.replyBy = null; }, `Awarded. Contract PO ${po} created`);
+      else if (b.status !== "Not Awarded") setBid(s, adId, b.key, x => { x.status = "Not Awarded"; x.replyBy = null; }, "Status changed to Not Awarded");
+    });
+    if (key === ME.key) {
+      s.contracts.unshift({ po, start: new Date(a.start).toISOString(), end: new Date(a.end).toISOString() });
+      hmNote(s, adId, `${o.no} was awarded to you (contract PO ${po})`, "response");
+    } else if (s.resp[adId]) hmNote(s, adId, `${o.no} was not awarded to your proposal`, "response");
+  });
+  return po;
+}

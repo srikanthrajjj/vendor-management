@@ -1,17 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import ImportedHeader from "@/imports/Header";
+import ImportedHeader, { HeaderInfo } from "@/imports/Header";
+import HMModule from "@/app/vendor/HM";
 import { toast } from "sonner";
 import { Toaster } from "sonner";
 import {
   Bell, FileText, User, Briefcase, ChevronRight, ChevronDown,
   Plus, Info, Eye, MoreVertical, Landmark, X, HelpCircle,
   Upload, Pencil, RefreshCw, CheckCircle2, ArrowRight, Check, Trash2, AlertTriangle,
-  Home, Megaphone, ClipboardList, FileSignature, Receipt,
+  Home, Megaphone, ClipboardList, FileSignature, Receipt, Award, PlusCircle,
 } from "lucide-react";
 import VendorModule from "@/app/vendor";
 import ProfileSection, { HeaderAction, PROFILE_SUB } from "@/app/vendor/Profile";
-import { actionItems, addDataUpdate, allUnread, duCounts, invCounts, unreadByKind, useVendor } from "@/app/vendor/store";
+import { actionItems, addDataUpdate, allUnread, duCounts, hmCounts, invCounts, unreadByKind, useVendor } from "@/app/vendor/store";
 
 const CYAN = "#1cabe2";
 const NAVY = "#1a3055";
@@ -65,6 +66,15 @@ const navItems = [
   { id: "dataupdates", label: "My Data Updates", icon: RefreshCw, children: [{ label: "Open", key: "open", live: true }, { label: "Completed", key: "completed", live: true }, { label: "Rejected", key: "rejected", live: true }, { label: "Suspended", key: "suspended", live: true }] },
   { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: true })) },
 ];
+
+const hmNav = [
+  { id: "hm-dashboard", label: "Overview", icon: Home },
+  { id: "hm-ads", label: "Advertisements", icon: Megaphone },
+  { id: "hm-publish", label: "Publish new advertisement", icon: PlusCircle },
+  { id: "hm-awards", label: "Awards", icon: Award },
+] as typeof navItems;
+const HM_INFO = { product: "Hiring Manager Console", name: "Hiring Manager", initials: "HM" };
+const VENDOR_INFO = { product: "Vendor Portal", name: "Shirin Haghi", initials: "SH" };
 
 // ─── Field helper ────────────────────────────────────────────────
 function useField(form: FormData, setForm: React.Dispatch<React.SetStateAction<FormData>>) {
@@ -588,12 +598,16 @@ function generateCaseNumber(): string {
 }
 
 export default function App() {
-  const [activeNav, setActiveNav] = useState("dashboard");
+  const [role, setRole] = useState<"vendor" | "hm">(() => { try { return localStorage.getItem("vendor-portal-role") === "hm" ? "hm" : "vendor"; } catch { return "vendor"; } });
+  const [activeNav, setActiveNav] = useState(role === "hm" ? "hm-dashboard" : "dashboard");
   const [oppId, setOppId] = useState<string | null>(null);
   const [oppTab, setOppTab] = useState("tender");
   const vendor = useVendor();
   const inv = invCounts(vendor), du = duCounts(vendor), unread = unreadByKind(vendor);
-  const badges: Record<string, number> = { applications: actionItems(vendor).filter(a => a.kind === "clarify" || a.kind === "draft").length, notifications: allUnread(vendor), invoices: inv.mine, dataupdates: du.suspended + du.rejected };
+  const hm = hmCounts(vendor);
+  const isHM = role === "hm";
+  const switchRole = (r: "vendor" | "hm") => { if (r === role) return; toast.dismiss(); try { localStorage.setItem("vendor-portal-role", r); } catch { /* ignore */ } setRole(r); setActiveNav(r === "hm" ? "hm-dashboard" : "dashboard"); setOppId(null); setOppTab(r === "hm" ? "all" : "tender"); };
+  const badges: Record<string, number> = { "hm-ads": hm.toReview, applications: actionItems(vendor).filter(a => a.kind === "clarify" || a.kind === "draft").length, notifications: allUnread(vendor), invoices: inv.mine, dataupdates: du.suspended + du.rejected };
   // Counts shown beside sub-menu items. Orange means it needs you.
   const childCounts: Record<string, [number, boolean]> = {
     "invoices.mine": [inv.mine, true], "invoices.unicef": [inv.unicef, false], "invoices.closed": [inv.closed, false],
@@ -730,14 +744,18 @@ export default function App() {
 
       {/* ── Top Navbar ── */}
       <div className="flex-shrink-0 z-30" style={{ height: "48px" }}>
-        <ImportedHeader />
+        <HeaderInfo.Provider value={isHM ? HM_INFO : VENDOR_INFO}><ImportedHeader /></HeaderInfo.Provider>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
         {/* ── Sidebar ── */}
         <aside className="flex-shrink-0 bg-white border-r border-[rgba(0,0,0,0.08)] flex flex-col overflow-y-auto no-scrollbar" style={{ width: "252px", boxShadow: "1px 0 4px rgba(0,0,0,0.04)" }}>
+          <div className="mx-3 mt-3 p-1 rounded-xl bg-[#eef3f8] grid grid-cols-2 gap-1" role="group" aria-label="Switch role">
+            {([["vendor", "Vendor"], ["hm", "Hiring Manager"]] as const).map(([r, l]) => (
+              <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r} className="text-xs rounded-lg py-1.5 transition-colors" style={{ backgroundColor: role === r ? "#fff" : "transparent", color: role === r ? "#0b5878" : "#5c7490", fontWeight: role === r ? 700 : 500, boxShadow: role === r ? "0 1px 3px rgba(0,0,0,0.1)" : undefined }}>{l}</button>))}
+          </div>
           <nav className="flex-1 py-3">
-            {navItems.map(item => {
+            {(isHM ? hmNav : navItems).map(item => {
               const Icon = item.icon;
               const isActive = activeNav === item.id;
               const hasChildren = !!item.children;
@@ -780,9 +798,9 @@ export default function App() {
         </aside>
 
         {/* ── Main ── */}
-        {activeNav !== "profile" ? (
+        {isHM || activeNav !== "profile" ? (
           <main className="flex-1 overflow-y-auto no-scrollbar" style={{ background: "linear-gradient(180deg,#e6f2fa 0,#f3f8fc 340px,#f5f9fd 100%)" }}>
-            <VendorModule section={activeNav} oppId={oppId} tab={oppTab} go={go} />
+            {isHM ? <HMModule section={activeNav} id={oppId} tab={oppTab} go={go} /> : <VendorModule section={activeNav} oppId={oppId} tab={oppTab} go={go} />}
           </main>
         ) : (
         <main className="flex-1 overflow-y-auto no-scrollbar">
