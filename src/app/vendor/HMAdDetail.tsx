@@ -80,13 +80,13 @@ function Compare({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
     <Card className="overflow-x-auto">
       <table className="w-full text-[13px]">
         <thead><tr className="bg-[#f8fafc] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]">
-          <th className="text-left px-5 py-2.5">Rank</th><th className="text-left px-3 py-2.5">Vendor</th>
-          {o.crit.map(([n, w]) => <th key={n} className="text-center px-3 py-2.5 normal-case tracking-normal">{n}<span className="block text-[10px] text-[#999] font-normal">{w}%</span></th>)}
-          <th className="text-center px-3 py-2.5">Total</th><th className="text-left px-3 py-2.5">Status</th><th /></tr></thead>
+          <th className="text-left px-5 py-2.5 align-bottom">Rank</th><th className="text-left px-3 py-2.5 align-bottom">Vendor</th>
+          {o.crit.map(([n, w]) => <th key={n} className="text-center px-3 py-2.5 align-bottom">{n} <span className="text-[#9aa8b6] font-medium">({w}%)</span></th>)}
+          <th className="text-center px-3 py-2.5 align-bottom">Total</th><th className="text-left px-3 py-2.5 align-bottom">Status</th><th /></tr></thead>
         <tbody>{rows.map(({ b, ev, total }, i) => (
           <tr key={b.key} className="border-t border-[rgba(0,0,0,0.07)]">
             <td className="px-5 py-3 font-bold text-[#1a2942]">{total == null ? "—" : i + 1}</td>
-            <td className="px-3 py-3 font-semibold text-[#1a2942] whitespace-nowrap">{b.vendor.name}</td>
+            <td className="px-3 py-3 font-semibold text-[#1a2942] min-w-[150px]">{b.vendor.name}</td>
             {o.crit.map((_, k) => <td key={k} className="px-3 py-3 text-center tabular-nums text-[#37495f]">{ev?.scores[k] ?? <span className="text-[#bbb]">–</span>}</td>)}
             <td className="px-3 py-3 text-center font-bold tabular-nums text-[#1a2942]">{total ?? <span className="text-[#bbb] font-normal">–</span>}</td>
             <td className="px-3 py-3"><BidPill s={b.status} /></td>
