@@ -746,17 +746,17 @@ export default function App() {
       )}
 
       {/* ── Top Navbar ── */}
-      <div className="flex-shrink-0 z-30" style={{ height: "48px" }}>
+      <div className="flex-shrink-0 z-30 relative" style={{ height: "48px" }}>
         <HeaderInfo.Provider value={isHM ? HM_INFO : VENDOR_INFO}><ImportedHeader /></HeaderInfo.Provider>
+        <div className="absolute top-1/2 -translate-y-1/2 right-[210px] p-0.5 rounded-full bg-white/25 flex gap-0.5 z-10" role="group" aria-label="Switch role">
+          {([["vendor", "Vendor"], ["hm", "Hiring Manager"]] as const).map(([r, l]) => (
+            <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r} className="text-[11px] rounded-full px-3 py-1 transition-colors whitespace-nowrap" style={{ backgroundColor: role === r ? "#fff" : "transparent", color: role === r ? "#0b5878" : "#0f3a52", fontWeight: role === r ? 700 : 500 }}>{l}</button>))}
+        </div>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
         {/* ── Sidebar ── */}
         <aside className="flex-shrink-0 bg-white border-r border-[rgba(0,0,0,0.08)] flex flex-col overflow-y-auto no-scrollbar" style={{ width: "252px", boxShadow: "1px 0 4px rgba(0,0,0,0.04)" }}>
-          <div className="mx-3 mt-3 p-1 rounded-xl bg-[#eef3f8] grid grid-cols-2 gap-1" role="group" aria-label="Switch role">
-            {([["vendor", "Vendor"], ["hm", "Hiring Manager"]] as const).map(([r, l]) => (
-              <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r} className="text-xs rounded-lg py-1.5 transition-colors" style={{ backgroundColor: role === r ? "#fff" : "transparent", color: role === r ? "#0b5878" : "#5c7490", fontWeight: role === r ? 700 : 500, boxShadow: role === r ? "0 1px 3px rgba(0,0,0,0.1)" : undefined }}>{l}</button>))}
-          </div>
           <nav className="flex-1 py-3">
             {(isHM ? hmNav : navItems).map(item => {
               const Icon = item.icon;
