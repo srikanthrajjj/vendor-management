@@ -8,27 +8,23 @@ const DAY = 864e5;
 const PAGE_SIZE = 15;
 type Sort = "end-asc" | "end-desc" | "po";
 
-const COLS = "md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.7fr)_84px]";
+const COLS = "md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.7fr)]";
 
 function ContractRow({ c, active, onOpen }: { c: Contract; active: boolean; onOpen: () => void }) {
   const start = new Date(c.start).getTime(), end = new Date(c.end).getTime(), today = addDays(0).getTime();
   const pct = active ? Math.min(100, Math.max(0, ((today - start) / (end - start)) * 100)) : 100;
   const left = Math.round((end - today) / DAY);
   const soon = active && left <= 30;
-  const note = active ? (left === 0 ? "Ends today" : `${left} day${left === 1 ? "" : "s"} left`) : `Ended ${Math.abs(left)} day${Math.abs(left) === 1 ? "" : "s"} ago`;
   return (
     <li className={`grid grid-cols-2 ${COLS} gap-x-4 gap-y-1.5 items-center px-5 py-3 border-t first:border-0 border-[rgba(0,0,0,0.07)] hover:bg-[#f8fafc]`}>
       <p className="col-span-1"><button onClick={onOpen} className="text-sm font-bold text-[#0b6d96] tabular-nums underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1cabe2] rounded" aria-label={`Open details for PO contract ${c.po}`}>{c.po}</button></p>
-      <span className="md:hidden justify-self-end"><Pill active={active} /></span>
       <p className="text-[13px] text-[#37495f] tabular-nums"><span className="md:hidden text-[#8a97a6]">From </span>{fmtDate(c.start)}</p>
       <p className="text-[13px] text-[#37495f] tabular-nums justify-self-end md:justify-self-start"><span className="md:hidden text-[#8a97a6]">Until </span>{fmtDate(c.end)}</p>
       <div className="col-span-2 md:col-span-1 flex items-center gap-3 min-w-0">
         <div className="h-1.5 flex-1 min-w-[60px] rounded-full bg-[#e8eff7] overflow-hidden" role="img" aria-label={active ? `${Math.round(pct)} percent of the validity period has passed` : "Validity period ended"}>
           <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: active ? (soon ? "#e87a1e" : "#1cabe2") : "#b6c3d0" }} />
         </div>
-        <span className={`text-xs font-semibold whitespace-nowrap ${soon ? "text-[#b4440c]" : active ? "text-[#0b5878]" : "text-[#6b7c8e]"}`}>{note}</span>
       </div>
-      <span className="hidden md:block justify-self-end"><Pill active={active} /></span>
     </li>
   );
 }
@@ -148,7 +144,7 @@ export default function Contracts({ tab }: { tab: string }) {
             <>
               <Card className="overflow-hidden">
                 <div className={`hidden md:grid ${COLS} gap-x-4 px-5 py-2.5 bg-[#f8fafc] border-b border-[rgba(0,0,0,0.07)] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]`}>
-                  <span>PO contract number</span><span>Valid from</span><span>Valid until</span><span>Validity</span><span className="text-right">Status</span>
+                  <span>PO contract number</span><span>Valid from</span><span>Valid until</span><span>Validity</span>
                 </div>
                 <ul>{shown.map(c => <ContractRow key={c.po} c={c} active={active} onOpen={() => { setSel(c.po); toTop(); }} />)}</ul>
               </Card>
