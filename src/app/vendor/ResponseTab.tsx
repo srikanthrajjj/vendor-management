@@ -108,12 +108,13 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
                     <div key={d}
                       onDragOver={e => { e.preventDefault(); setDrag(d); }} onDragLeave={() => setDrag(null)}
                       onDrop={e => { e.preventDefault(); setDrag(null); pick(d, e.dataTransfer.files[0]); }}
-                      className={`grid grid-cols-1 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_212px] gap-x-5 gap-y-2 items-center rounded-lg border-[1.5px] border-dashed px-4 py-3 ${drag === d ? "border-[#1cabe2] bg-[#eef9fd]" : "border-[rgba(0,0,0,0.14)]"}`}>
+                      className={`grid grid-cols-1 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_212px] gap-x-5 gap-y-2 items-center rounded-lg border-[1.5px] border-dashed px-4 py-3 ${drag === d ? "border-[#1cabe2] bg-[#eef9fd]" : r.flags?.[d] ? "border-[#e0a08a] bg-[#fff6f2]" : "border-[rgba(0,0,0,0.14)]"}`}>
                       <div>
                         <span className={`inline-block mb-1 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${def.mandatory ? "bg-[#fde6d8] text-[#b4440c]" : "bg-[#eef1f5] text-[#5c7490]"}`}>{def.mandatory ? "Mandatory" : "Optional"}</span>
-                        {(f || def.mandatory) && <span className={`inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${f ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#fbe3e1] text-[#b3261e]"}`}>{f ? "Completed" : "Incomplete"}</span>}
+                        {r.flags?.[d] && <span className="inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 bg-[#fbe3e1] text-[#b3261e]">Resubmission requested</span>}
+                        {!r.flags?.[d] && (f || def.mandatory) && <span className={`inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${f ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#fbe3e1] text-[#b3261e]"}`}>{f ? "Completed" : "Incomplete"}</span>}
                         <p className="text-sm font-semibold text-[#1a2942]">{def.label}</p>
-                        <p className="text-xs text-[#888] mt-0.5">{def.hint}</p>
+                        {r.flags?.[d] ? <p className="text-xs text-[#b3261e] mt-0.5">Hiring Manager: {r.flags[d]}</p> : <p className="text-xs text-[#888] mt-0.5">{def.hint}</p>}
                       </div>
                       <div className="text-xs min-w-0">
                         {f ? <div className="flex items-start gap-2"><FileText className="w-4 h-4 mt-px flex-shrink-0" style={{ color: CYAN }} aria-hidden /><span className="min-w-0"><b className="text-[#1a2942] break-all">{f.name}</b><br /><span className="text-[#888]">{fmtSize(f.size)} · {fmtDateTime(f.at)}</span></span></div>
@@ -140,7 +141,7 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
 
           {/* Sticky action bar */}
           <div className="sticky bottom-4 px-5 py-3 bg-white rounded-xl border border-[rgba(0,0,0,0.08)] flex items-center gap-3 flex-wrap z-10" style={{ boxShadow: "0 4px 18px rgba(20,90,140,0.14)" }}>
-            <span className="text-xs text-[#888] mr-auto" aria-live="polite">{failing.length > 0 ? `Attach ${failing.length} more mandatory document${failing.length > 1 ? "s" : ""} to submit` : savedAt ? `Saved ${fmtDateTime(savedAt)}` : "Changes are saved as you type"}</span>
+            <span className="text-xs text-[#888] mr-auto" aria-live="polite">{failing.length > 0 ? `Upload ${failing.length} more document${failing.length > 1 ? "s" : ""} to submit` : savedAt ? `Saved ${fmtDateTime(savedAt)}` : "Changes are saved as you type"}</span>
             <Btn variant="secondary" onClick={() => { saveDraft(o.id); setSavedAt(new Date().toISOString()); ok("Draft saved"); }}>Save draft</Btn>
             <Btn disabled={failing.length > 0 || !agree} onClick={submit}>{r.status === "Need Clarification" ? "Resubmit response" : "Submit response"}</Btn>
           </div>

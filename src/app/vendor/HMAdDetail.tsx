@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send, Sparkles } from "lucide-react";
-import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
+import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmRequestDoc, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
 import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, PillTabs, TonePill, fail, inputCls, ok } from "./ui";
 import { Avatar, BidPill, PhasePill, vendorRef } from "./hmUi";
 import { PROFILES } from "./hmData";
@@ -242,8 +242,10 @@ function Review({ o, b, go }: { o: Opp; b: BidView; go: Nav }) {
   const [scores, setScores] = useState<(number | null)[]>(() => o.crit.map((_, i) => saved?.scores[i] ?? null));
   const [notes, setNotes] = useState(saved?.notes ?? "");
   const [msg, setMsg] = useState("");
+  const [reqDoc, setReqDoc] = useState<string | null>(null);
+  const [reqWhy, setReqWhy] = useState("");
   const [modal, setModal] = useState(false);
-  useEffect(() => { setScores(o.crit.map((_, i) => saved?.scores[i] ?? null)); setNotes(saved?.notes ?? ""); setMsg(""); }, [b.key]); // eslint-disable-line
+  useEffect(() => { setScores(o.crit.map((_, i) => saved?.scores[i] ?? null)); setNotes(saved?.notes ?? ""); setMsg(""); setReqDoc(null); setReqWhy(""); }, [b.key]); // eslint-disable-line
   const draftEv = { scores, notes, at: "" }, total = totalScore(o.crit, draftEv);
   const dirty = JSON.stringify(scores) !== JSON.stringify(o.crit.map((_, i) => saved?.scores[i] ?? null)) || notes !== (saved?.notes ?? "");
   const decided = adPhase(o) === "Awarded" || b.status === "Awarded" || b.status === "Not Awarded";
@@ -266,10 +268,23 @@ function Review({ o, b, go }: { o: Opp; b: BidView; go: Nav }) {
           <Card>
             <CardHead title="Documents" sub={`${c.have} of ${c.need} mandatory documents attached`} />
             <ul className="divide-y divide-[rgba(0,0,0,0.06)]">{o.docs.map(d => { const f = b.docs[d]; return (
-              <li key={d} className="flex items-center gap-3 px-5 py-3">
-                <FileText className="w-4 h-4 text-[#999] flex-shrink-0" aria-hidden />
-                <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942]">{DOCS[d].label}</p><p className="text-xs text-[#888] truncate">{f ? `${f.name} · ${fmtSize(f.size)}` : "Not attached"}</p></div>
-                <TonePill tone={f ? "ok" : DOCS[d].mandatory ? "alert" : "muted"}>{f ? "Attached" : DOCS[d].mandatory ? "Missing" : "Not provided"}</TonePill>
+              <li key={d} className="px-5 py-3">
+                <div className="flex items-center gap-3">
+                  <FileText className="w-4 h-4 text-[#999] flex-shrink-0" aria-hidden />
+                  <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942]">{DOCS[d].label}</p><p className="text-xs text-[#888] truncate">{f ? `${f.name} · ${fmtSize(f.size)}` : "Not attached"}</p></div>
+                  {b.flags?.[d] ? <TonePill tone="alert">Resubmission requested</TonePill> : <TonePill tone={f ? "ok" : DOCS[d].mandatory ? "alert" : "muted"}>{f ? "Attached" : DOCS[d].mandatory ? "Missing" : "Not provided"}</TonePill>}
+                  {!decided && !b.flags?.[d] && <Btn size="sm" variant="ghost" className="whitespace-nowrap" aria-label={`Request resubmission of ${DOCS[d].label}`} onClick={() => { setReqDoc(reqDoc === d ? null : d); setReqWhy(""); }}>Request resubmission</Btn>}
+                </div>
+                {b.flags?.[d] && <p className="text-xs text-[#b3261e] mt-1.5 ml-7">Waiting on vendor: {b.flags[d]}</p>}
+                {reqDoc === d && (
+                  <div className="mt-3 ml-7 rounded-lg bg-[#f4f9fc] p-3">
+                    <label htmlFor="doc-why" className="block text-xs font-medium text-[#1a2942] mb-1">What needs to change in {DOCS[d].label}?</label>
+                    <input id="doc-why" className={inputCls()} value={reqWhy} onChange={e => setReqWhy(e.target.value)} placeholder="For example: the scan is unreadable" autoFocus />
+                    <div className="flex gap-2 mt-2.5">
+                      <Btn size="sm" onClick={() => { if (!reqWhy.trim()) return fail("Add a short reason."); hmRequestDoc(o.id, b.key, d, reqWhy.trim()); setReqDoc(null); setReqWhy(""); ok(`Resubmission of ${DOCS[d].label} requested`); }}>Send request</Btn>
+                      <Btn size="sm" variant="ghost" onClick={() => setReqDoc(null)}>Cancel</Btn>
+                    </div>
+                  </div>)}
               </li>); })}</ul>
           </Card>
           <Card>

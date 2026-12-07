@@ -21,6 +21,8 @@ export type Resp = {
   status: RespStatus;
   docs: Record<string, FileMeta>; submittedAt: string | null; ref: string | null; replyBy: string | null;
   comments: Comment[]; history: { at: string; text: string }[];
+  /** document key → reason the Hiring Manager asked for it to be resubmitted */
+  flags?: Record<string, string>;
 };
 export type Note = { id: string; at: string; text: string; opp: string; tab: "response" | "clarifications" | "tender"; read: boolean };
 export type Contract = { po: string; start: string; end: string };
@@ -43,7 +45,7 @@ export type Mail = { id: string; kind: "invoices" | "cases"; subject: string; at
 /* Hiring Manager side */
 export type Vendor = { key: string; name: string; country: string; contact: string; email: string };
 export type BidStatus = "Applied" | "Under Review" | "Need Clarification" | "Awarded" | "Not Awarded";
-export type Bid = { adId: string; vendor: Vendor; submittedAt: string; docs: Record<string, FileMeta>; status: BidStatus; replyBy: string | null; comments: Comment[] };
+export type Bid = { adId: string; vendor: Vendor; submittedAt: string; docs: Record<string, FileMeta>; status: BidStatus; replyBy: string | null; comments: Comment[]; flags?: Record<string, string> };
 export type Eval = { scores: (number | null)[]; notes: string; at: string };
 export type AdRecord = Omit<Opp, "deadline" | "published"> & { deadline: string; published: string };
 export type AdMeta = { state: Opp["state"]; awardedTo?: string; awardedAt?: string; justification?: string; po?: string };
@@ -179,7 +181,7 @@ export const unreadCount = (s: State) => s.notes.filter(n => !n.read).length;
 
 export type Check = { key: string; label: string; ok: boolean };
 export function checklist(o: Opp, r: Resp): Check[] {
-  return o.docs.filter(d => DOCS[d].mandatory).map(d => ({ key: d, label: `${DOCS[d].label} attached`, ok: !!r.docs[d] }));
+  return o.docs.filter(d => DOCS[d].mandatory || r.flags?.[d]).map(d => ({ key: d, label: r.flags?.[d] ? `${DOCS[d].label} resubmitted` : `${DOCS[d].label} attached`, ok: !!r.docs[d] && !r.flags?.[d] }));
 }
 
 /* Contracts */
@@ -216,7 +218,7 @@ export function startResponse(id: string) {
 }
 export function saveDraft(id: string) { commit(s => { if (s.resp[id]) hist(s.resp[id], "Draft saved"); }); }
 export function setDoc(id: string, d: string, meta: { name: string; size: number }) {
-  commit(s => { const r = s.resp[id]; if (!canEdit(r)) return; const had = !!r.docs[d];
+  commit(s => { const r = s.resp[id]; if (!canEdit(r)) return; const had = !!r.docs[d]; if (r.flags?.[d]) { delete r.flags[d]; }
     r.docs[d] = { ...meta, at: new Date().toISOString() }; hist(r, `${had ? "Replaced" : "Uploaded"} ${DOCS[d].label} (${meta.name})`); });
 }
 export function removeDoc(id: string, d: string) {
@@ -228,7 +230,7 @@ export function submitResponse(id: string): string {
     const r = s.resp[id], o = oppById(id)!; if (!canEdit(r)) return;
     const re = r.status === "Need Clarification";
     ref = r.ref || "RSP" + Math.floor(100000 + Math.random() * 900000);
-    r.ref = ref; r.status = "Applied"; r.submittedAt = new Date().toISOString(); r.replyBy = null;
+    r.flags = {}; r.ref = ref; r.status = "Applied"; r.submittedAt = new Date().toISOString(); r.replyBy = null;
     hist(r, `${re ? "Response resubmitted after clarification" : "Response submitted"} (${ref})`);
     note(s, id, `${re ? "Response resubmitted for" : "Response submitted for"} ${o.no} (${ref})`, "response");
   });
@@ -287,12 +289,12 @@ export function markMailRead(id: string) { commit(s => { const m = s.mails.find(
 export function markMailsRead(kind: "invoices" | "cases") { commit(s => s.mails.forEach(m => { if (m.kind === kind) m.read = true; })); }
 
 /* ───────── Hiring Manager ───────── */
-export type BidView = { key: string; vendor: Vendor; submittedAt: string; docs: Record<string, FileMeta>; status: BidStatus; replyBy: string | null; comments: Comment[]; isMe: boolean };
+export type BidView = { key: string; vendor: Vendor; submittedAt: string; docs: Record<string, FileMeta>; status: BidStatus; replyBy: string | null; comments: Comment[]; flags?: Record<string, string>; isMe: boolean };
 /** Every vendor that has submitted a response to this advertisement, including the signed-in vendor. */
 export function bidsFor(s: State, adId: string): BidView[] {
-  const out: BidView[] = s.bids.filter(b => b.adId === adId).map(b => ({ key: b.vendor.key, vendor: b.vendor, submittedAt: b.submittedAt, docs: b.docs, status: b.status, replyBy: b.replyBy, comments: b.comments, isMe: false }));
+  const out: BidView[] = s.bids.filter(b => b.adId === adId).map(b => ({ key: b.vendor.key, vendor: b.vendor, submittedAt: b.submittedAt, docs: b.docs, status: b.status, replyBy: b.replyBy, comments: b.comments, flags: b.flags, isMe: false }));
   const r = s.resp[adId];
-  if (r && r.status !== "Draft" && r.submittedAt) out.push({ key: ME.key, vendor: ME, submittedAt: r.submittedAt, docs: r.docs, status: r.status as BidStatus, replyBy: r.replyBy, comments: r.comments, isMe: true });
+  if (r && r.status !== "Draft" && r.submittedAt) out.push({ key: ME.key, vendor: ME, submittedAt: r.submittedAt, docs: r.docs, status: r.status as BidStatus, replyBy: r.replyBy, comments: r.comments, flags: r.flags, isMe: true });
   return out.sort((a, b) => +new Date(b.submittedAt) - +new Date(a.submittedAt));
 }
 export const evalKey = (adId: string, key: string) => `${adId}|${key}`;
@@ -343,6 +345,16 @@ export function hmClarify(adId: string, key: string, message: string) {
   commit(s => {
     setBid(s, adId, key, b => { b.status = "Need Clarification"; b.replyBy = new Date(Date.now() + 7 * DAY).toISOString(); b.comments.push(hmComment(message)); }, "Hiring Manager requested clarification");
     if (key === ME.key) hmNote(s, adId, `Clarification requested on ${oppById(adId)?.no}`, "clarifications");
+  });
+}
+export function hmRequestDoc(adId: string, key: string, docKey: string, reason: string) {
+  commit(s => {
+    const t = key === ME.key ? s.resp[adId] : s.bids.find(x => x.adId === adId && x.vendor.key === key);
+    if (!t) return;
+    const label = DOCS[docKey].label;
+    t.flags = { ...(t.flags || {}), [docKey]: reason };
+    setBid(s, adId, key, b => { b.status = "Need Clarification"; b.replyBy = new Date(Date.now() + 7 * DAY).toISOString(); b.comments.push(hmComment(`Please resubmit ${label}. ${reason}`)); }, `Hiring Manager asked to resubmit ${label}`);
+    if (key === ME.key) hmNote(s, adId, `Resubmit ${label} for ${oppById(adId)?.no}`, "response");
   });
 }
 export function hmMessage(adId: string, key: string, message: string) {
