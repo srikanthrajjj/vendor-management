@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send } from "lucide-react";
+import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send, Sparkles } from "lucide-react";
 import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
 import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, PillTabs, TonePill, fail, inputCls, ok } from "./ui";
 import { BidPill, PhasePill } from "./hmUi";
 import { PROFILES } from "./hmData";
+import { AiResult, aiCompare } from "./hmAi";
 
 const TABS = [["responses", "Responses"], ["compare", "Compare scores"], ["details", "Details"]] as const;
 const mand = (d: string) => DOCS[d].mandatory;
@@ -125,6 +126,9 @@ function SideBySide({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
   if (bids.length < 2) return <Card><Empty title="Pick at least two vendors"><Btn onClick={() => go("hm-ads", o.id, "responses")}>Back to responses</Btn></Empty></Card>;
   const data = bids.map(b => { const ev = s.evals[evalKey(o.id, b.key)]; return { b, ev, total: totalScore(o.crit, ev), c: docCount(o, b) }; });
   const best = Math.max(...data.map(d => d.total ?? -1));
+  const [ai, setAi] = useState<AiResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const runAi = () => { setBusy(true); setAi(null); setTimeout(() => { setAi(aiCompare(o, data.map(d => ({ b: d.b, ev: d.ev, docs: d.c })))); setBusy(false); }, 1200); };
   const grid = { gridTemplateColumns: `minmax(150px,1fr) repeat(${data.length}, minmax(0,1.3fr))` };
   const Row = ({ label, children }: { label: string; children: (d: typeof data[number], i: number) => React.ReactNode }) => (
     <div className="grid items-center border-t border-[rgba(0,0,0,0.07)] text-[13px]" style={grid}>
@@ -134,6 +138,33 @@ function SideBySide({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
   return (
     <div className="flex flex-col gap-4">
       <div><Btn size="sm" variant="ghost" onClick={() => go("hm-ads", o.id, "responses")}>← Back to responses</Btn></div>
+      <Card className="overflow-hidden">
+        <div className="px-5 py-4 flex items-center gap-3 flex-wrap" style={{ background: "linear-gradient(90deg,#eaf6fc,#f4f0fc)" }}>
+          <span className="w-9 h-9 rounded-lg bg-white grid place-items-center"><Sparkles className="w-4.5 h-4.5 text-[#6b4fd8]" aria-hidden /></span>
+          <div className="flex-1 min-w-[220px]"><p className="text-sm font-bold text-[#1a2942]">AI comparison</p><p className="text-xs text-[#555]">Reads every input below and explains who is stronger, why, and what to check before awarding.</p></div>
+          <Btn onClick={runAi} disabled={busy}>{busy ? "Analysing…" : ai ? "Run again" : "Compare with AI"}</Btn>
+        </div>
+        {busy && <div className="h-1 bg-[#e8eff7] overflow-hidden" role="progressbar" aria-label="Analysing"><div className="h-full w-1/3 bg-[#6b4fd8] animate-pulse" /></div>}
+        {ai && (
+          <div className="px-5 py-5 flex flex-col gap-5 border-t border-[rgba(0,0,0,0.07)]" aria-live="polite">
+            <div><p className="text-base font-bold text-[#1a2942]">{ai.headline}</p><p className="text-sm text-[#37495f] mt-1 max-w-[80ch]">{ai.reasoning}</p></div>
+            <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${ai.vendors.length}, minmax(0,1fr))` }}>
+              {ai.vendors.map(v => (
+                <div key={v.name} className="rounded-lg border border-[rgba(0,0,0,0.1)] p-4 min-w-0">
+                  <p className="text-sm font-bold text-[#1a2942] truncate">{v.name}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#00693a] mt-3 mb-1">Strengths</p>
+                  <ul className="text-[13px] text-[#37495f] list-disc pl-4 flex flex-col gap-1">{v.strengths.length ? v.strengths.map(s => <li key={s}>{s}</li>) : <li className="list-none -ml-4 text-[#999]">None stand out yet</li>}</ul>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#b4440c] mt-3 mb-1">Risks</p>
+                  <ul className="text-[13px] text-[#37495f] list-disc pl-4 flex flex-col gap-1">{v.risks.length ? v.risks.map(s => <li key={s}>{s}</li>) : <li className="list-none -ml-4 text-[#999]">No risks found</li>}</ul>
+                </div>))}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div><p className="text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e] mb-1.5">Key differences</p><ul className="text-[13px] text-[#37495f] list-disc pl-4 flex flex-col gap-1">{ai.differences.map(s => <li key={s}>{s}</li>)}</ul></div>
+              <div><p className="text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e] mb-1.5">Before you award</p><ul className="text-[13px] text-[#37495f] list-disc pl-4 flex flex-col gap-1">{ai.checks.map(s => <li key={s}>{s}</li>)}</ul></div>
+            </div>
+            <p className="text-[11px] text-[#888]">Based on: {ai.inputs.join(", ").toLowerCase()}. This is guidance only. You make the award decision.</p>
+          </div>)}
+      </Card>
       <Card className="overflow-x-auto">
         <div className="min-w-[640px]">
           <div className="grid bg-[#f8fafc]" style={grid}>
