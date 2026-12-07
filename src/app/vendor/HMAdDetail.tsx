@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
 import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send, Sparkles } from "lucide-react";
-import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmRequestDoc, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
+import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, docState, hmReject, hmRequestDoc, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
 import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, PillTabs, TonePill, fail, inputCls, ok } from "./ui";
 import { Avatar, BidPill, PhasePill, vendorRef } from "./hmUi";
 import { PROFILES } from "./hmData";
+import { AdFacts, AdTerms } from "./AdBody";
 import { AiResult, aiCompare } from "./hmAi";
 
 const TABS = [["responses", "Responses"], ["compare", "Compare scores"], ["details", "Details"]] as const;
@@ -226,7 +227,8 @@ function Compare({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
 function Details({ o }: { o: Opp }) {
   return (
     <div className="flex flex-col gap-5">
-      <Card><CardHead title="Summary" /><p className="px-5 py-4 text-sm text-[#333] leading-relaxed max-w-[72ch]">{o.summary}</p></Card>
+      <Card><CardHead title="Summary" /><p className="px-5 py-4 text-sm text-[#333] leading-relaxed max-w-[72ch]">{o.summary}</p>{(o.contractType || o.arrangement) && <AdFacts o={o} />}</Card>
+      <AdTerms o={o} />
       <Card><CardHead title="Required documents" />
         <ul className="divide-y divide-[rgba(0,0,0,0.06)]">{o.docs.map(d => <li key={d} className="flex items-center gap-3 px-5 py-3 text-sm"><FileText className="w-4 h-4 text-[#999]" aria-hidden /><span className="flex-1 font-semibold text-[#1a2942]">{DOCS[d].label}</span><TonePill tone={DOCS[d].mandatory ? "alert" : "muted"}>{DOCS[d].mandatory ? "Mandatory" : "Optional"}</TonePill></li>)}</ul></Card>
       <Card><CardHead title="Evaluation criteria" />
@@ -271,7 +273,8 @@ function Review({ o, b, go }: { o: Opp; b: BidView; go: Nav }) {
               <li key={d} className="px-5 py-3">
                 <div className="flex items-center gap-3">
                   <FileText className="w-4 h-4 text-[#999] flex-shrink-0" aria-hidden />
-                  <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942]">{DOCS[d].label}</p><p className="text-xs text-[#888] truncate">{f ? `${f.name} · ${fmtSize(f.size)}` : "Not attached"}</p></div>
+                  <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942]">{DOCS[d].label}</p><p className="text-xs text-[#888] truncate">{f ? `${f.name} · ${fmtSize(f.size)}` : "Not attached"}{f?.validTo ? ` · Valid until ${fmtDate(f.validTo)}` : ""}</p></div>
+                  {docState(f) && docState(f) !== "Active" && !b.flags?.[d] && <TonePill tone={docState(f) === "Expired" ? "bad" : "warn"}>{docState(f)}</TonePill>}
                   {b.flags?.[d] ? <TonePill tone="alert">Resubmission requested</TonePill> : <TonePill tone={f ? "ok" : DOCS[d].mandatory ? "alert" : "muted"}>{f ? "Attached" : DOCS[d].mandatory ? "Missing" : "Not provided"}</TonePill>}
                   {!decided && !b.flags?.[d] && <Btn size="sm" variant="ghost" className="whitespace-nowrap" aria-label={`Request resubmission of ${DOCS[d].label}`} onClick={() => { setReqDoc(reqDoc === d ? null : d); setReqWhy(""); }}>Request resubmission</Btn>}
                 </div>

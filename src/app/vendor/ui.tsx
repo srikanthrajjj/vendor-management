@@ -3,6 +3,11 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Status } from "./store";
 
+/** Saves a small text file from the browser. Used for prototype templates and TOR files. */
+export function downloadText(name: string, body: string) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type: "text/plain" })); a.download = /\.\w+$/.test(name) ? name : name + ".txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 export const CYAN = "#1cabe2";
 export const INK = "#1a2942";
 export type Nav = (section: string, oppId?: string | null, tab?: string) => void;

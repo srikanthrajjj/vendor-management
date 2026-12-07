@@ -66,7 +66,7 @@ export function HMPublish({ id, go }: { id: string | null; go: Nav }) {
   useVendor();
   const existing = oppById(id);
   const [f, setF] = useState<AdDraft>(() => existing && existing.state === "Draft"
-    ? { id: existing.id, title: existing.title, loc: existing.loc, cur: existing.cur, budget: existing.budget, type: existing.type, duration: existing.duration, summary: existing.summary, docs: existing.docs, crit: existing.crit.map(c => [...c] as [string, number]), deadline: iso(existing.deadline) }
+    ? { id: existing.id, title: existing.title, loc: existing.loc, cur: existing.cur, budget: existing.budget, type: existing.type, duration: existing.duration, summary: existing.summary, docs: existing.docs, crit: existing.crit.map(c => [...c] as [string, number]), deadline: iso(existing.deadline), contractType: existing.contractType, arrangement: existing.arrangement, background: existing.background, purpose: existing.purpose, requirements: existing.requirements, torFile: existing.torFile, remarks: existing.remarks }
     : { title: "", loc: "", cur: "USD", budget: "", type: "Open Tender", duration: "", summary: "", docs: ["tech", "fin", "reg", "tax", "coc"], crit: DEFAULT_CRIT.map(c => [...c] as [string, number]), deadline: iso(addDays(30)) });
   const [tried, setTried] = useState(false);
   const set = <K extends keyof AdDraft>(k: K, v: AdDraft[K]) => setF(p => ({ ...p, [k]: v }));
@@ -99,12 +99,25 @@ export function HMPublish({ id, go }: { id: string | null; go: Nav }) {
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
               <div className="sm:col-span-2"><Field label="Title" required htmlFor="ad-title" error={bad("title") || undefined}><input id="ad-title" className={inputCls(!!bad("title"))} value={f.title} onChange={e => set("title", e.target.value)} placeholder="e.g. Supply of school furniture for 40 primary schools" /></Field></div>
               <Field label="Beneficiary country or territory" required htmlFor="ad-loc" error={bad("loc") || undefined}><input id="ad-loc" className={inputCls(!!bad("loc"))} value={f.loc} onChange={e => set("loc", e.target.value)} /></Field>
-              <Field label="Tender type" htmlFor="ad-type"><select id="ad-type" className={inputCls()} value={f.type} onChange={e => set("type", e.target.value)}><option>Open Tender</option><option>Restricted Tender</option></select></Field>
+              <Field label="Tender type" htmlFor="ad-type"><select id="ad-type" className={inputCls()} value={f.type} onChange={e => set("type", e.target.value)}><option>Open Tender</option><option>Restricted Tender</option><option>Individual Consultancy</option></select></Field>
               <Field label="Estimated budget" required htmlFor="ad-budget" error={bad("budget") || undefined}><input id="ad-budget" className={inputCls(!!bad("budget"))} value={f.budget} onChange={e => set("budget", e.target.value)} placeholder="e.g. 1,850,000" /></Field>
               <Field label="Currency" htmlFor="ad-cur"><select id="ad-cur" className={inputCls()} value={f.cur} onChange={e => set("cur", e.target.value)}>{["USD", "EUR", "GBP", "INR", "AED"].map(c => <option key={c}>{c}</option>)}</select></Field>
               <Field label="Contract duration" required htmlFor="ad-dur" error={bad("duration") || undefined}><input id="ad-dur" className={inputCls(!!bad("duration"))} value={f.duration} onChange={e => set("duration", e.target.value)} placeholder="e.g. 6 months delivery + 2 years warranty" /></Field>
               <Field label="Deadline for submission" required htmlFor="ad-deadline" error={bad("deadline") || undefined}><input id="ad-deadline" type="date" className={inputCls(!!bad("deadline"))} value={f.deadline} onChange={e => set("deadline", e.target.value)} /></Field>
               <div className="sm:col-span-2"><Field label="Summary" required htmlFor="ad-sum" error={bad("summary") || undefined}><textarea id="ad-sum" rows={5} className={inputCls(!!bad("summary")) + " resize-y"} value={f.summary} onChange={e => set("summary", e.target.value)} placeholder="What do you need, and why? Vendors read this first." /></Field></div>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHead title="Terms of reference" sub="Optional. Shown to vendors on the advertisement." />
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+              <Field label="Contract type" htmlFor="ad-ctype"><select id="ad-ctype" className={inputCls()} value={f.contractType || ""} onChange={e => set("contractType", e.target.value)}><option value="">Not specified</option><option>Consultant</option><option>Supplier</option><option>Service provider</option></select></Field>
+              <Field label="Working arrangement" htmlFor="ad-arr"><input id="ad-arr" className={inputCls()} value={f.arrangement || ""} onChange={e => set("arrangement", e.target.value)} placeholder="For example: Home based with travel" /></Field>
+              <div className="sm:col-span-2"><Field label="Background" htmlFor="ad-bg"><textarea id="ad-bg" rows={4} className={inputCls() + " resize-y"} value={f.background || ""} onChange={e => set("background", e.target.value)} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Purpose of the assignment" htmlFor="ad-purp"><textarea id="ad-purp" rows={4} className={inputCls() + " resize-y"} value={f.purpose || ""} onChange={e => set("purpose", e.target.value)} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Minimum requirements (one per line)" htmlFor="ad-req"><textarea id="ad-req" rows={4} className={inputCls() + " resize-y"} value={f.requirements || ""} onChange={e => set("requirements", e.target.value)} /></Field></div>
+              <Field label="Terms of reference file" htmlFor="ad-tor"><input id="ad-tor" type="file" accept=".pdf,.doc,.docx" className={inputCls()} onChange={e => set("torFile", e.target.files?.[0]?.name || f.torFile || "")} />{f.torFile && <p className="text-xs text-[#555] mt-1">Attached: {f.torFile}</p>}</Field>
+              <div className="sm:col-span-2"><Field label="Remarks" htmlFor="ad-rem"><textarea id="ad-rem" rows={3} className={inputCls() + " resize-y"} value={f.remarks || ""} onChange={e => set("remarks", e.target.value)} /></Field></div>
             </div>
           </Card>
 

@@ -4,6 +4,7 @@ import {
   DOCS, Opp, canEdit, countdown, fmtDate, fmtDateTime, isClosed, addComment, startResponse, statusOf, useVendor, closingSoon,
 } from "./store";
 import ResponseTab, { HowTo } from "./ResponseTab";
+import { AdFacts, AdTerms } from "./AdBody";
 import { Btn, Card, CardHead, Crumbs, Nav, StatusPill, CYAN, inputCls, ok, fail } from "./ui";
 
 const TABS = [["tender", "Details"], ["response", "Response"], ["clarifications", "Clarifications"], ["history", "History"]] as const;
@@ -19,7 +20,9 @@ function TenderTab({ o }: { o: Opp }) {
             <div key={k} className="bg-white px-5 py-3.5"><p className="text-[11px] text-[#888]">{k}</p><p className="text-sm font-semibold text-[#1a2942]">{v}</p></div>
           ))}
         </div>
+        {(o.contractType || o.arrangement) && <AdFacts o={o} />}
       </Card>
+      <AdTerms o={o} />
       <Card>
         <CardHead title="Required documents" sub="Prepare these before you start. Mandatory items must be attached to submit." />
         <ul className="divide-y divide-[rgba(0,0,0,0.06)]">

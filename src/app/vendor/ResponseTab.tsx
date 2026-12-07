@@ -1,10 +1,15 @@
-import { useRef, useState } from "react";
-import { FileText, Upload, X, AlertCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FileText, Upload, X, AlertCircle, Download } from "lucide-react";
 import {
-  DOCS, VENDOR, Opp, Resp, canEdit, checklist, fmtDate, fmtDateTime, fmtSize, isClosed,
-  removeDoc, saveDraft, setDoc, startResponse, submitResponse,
+  DOCS, VENDOR, Opp, Resp, addDays, attachProfileDocs, canEdit, checklist, docState, fmtDate, fmtDateTime, fmtIso, fmtSize, isClosed,
+  removeDoc, saveDraft, setDoc, setDocValidity, startResponse, submitResponse,
 } from "./store";
-import { Btn, Card, CardHead, Nav, CYAN, ok, fail } from "./ui";
+import { Btn, Card, CardHead, Nav, CYAN, downloadText, ok, fail } from "./ui";
+
+function downloadTemplate(name: string, label: string) {
+  downloadText(name, `${label}\n\nVendor name: ____________________\nDate: ____________________\nAuthorised signatory: ____________________\n\n(Prototype template. Replace with the official UNICEF form.)\n`);
+}
+const STATE_CLS = { Active: "bg-[#dff3e8] text-[#00693a]", "Due for update": "bg-[#fff4cf] text-[#8a5a00]", Expired: "bg-[#fbe3e1] text-[#b3261e]" };
 
 const ALLOWED = /\.(pdf|docx?|xlsx?|png|jpe?g)$/i;
 
@@ -43,6 +48,8 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const fileRef = useRef<Record<string, HTMLInputElement | null>>({});
+  const hasR = !!r;
+  useEffect(() => { if (hasR) attachProfileDocs(o.id); }, [hasR, o.id]);
 
   if (!r) {
     return (
@@ -95,7 +102,11 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
         <Card><CardHead title="Your submitted response" sub={r.ref ? `Reference ${r.ref}` : undefined} /><div className="p-5"><DocsSummary o={o} r={r} /></div></Card>
       ) : (
         <>
-
+          {failing.length > 0 && (
+            <div role="alert" className="rounded-lg border border-[#f1de9b] bg-[#fffaea] text-[#7a5200] px-4 py-3 text-xs mb-4 flex gap-2 items-start">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-px" aria-hidden />
+              <span><b>Complete all documents before you submit.</b> Still needed: {failing.map(c => c.label.replace(/ (attached|resubmitted)$/, "")).join(", ")}.</span>
+            </div>)}
           <Card className="mb-4">
 
             {(
@@ -112,18 +123,25 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
                       <div>
                         <span className={`inline-block mb-1 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${def.mandatory ? "bg-[#fde6d8] text-[#b4440c]" : "bg-[#eef1f5] text-[#5c7490]"}`}>{def.mandatory ? "Mandatory" : "Optional"}</span>
                         {r.flags?.[d] && <span className="inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 bg-[#fbe3e1] text-[#b3261e]">Resubmission requested</span>}
+                        {f?.fromProfile && <span className="inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 bg-[#e3f4fb] text-[#0b6d96]">From profile</span>}
                         {!r.flags?.[d] && (f || def.mandatory) && <span className={`inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${f ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#fbe3e1] text-[#b3261e]"}`}>{f ? "Completed" : "Incomplete"}</span>}
                         <p className="text-sm font-semibold text-[#1a2942]">{def.label}</p>
                         {r.flags?.[d] ? <p className="text-xs text-[#b3261e] mt-0.5">Hiring Manager: {r.flags[d]}</p> : <p className="text-xs text-[#888] mt-0.5">{def.hint}</p>}
+                        {def.template && <button type="button" onClick={() => downloadTemplate(def.template!, def.label)} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0b6d96] hover:underline focus-visible:outline-2 focus-visible:outline-[#1cabe2]"><Download className="w-3 h-3" aria-hidden />Download template</button>}
                       </div>
                       <div className="text-xs min-w-0">
-                        {f ? <div className="flex items-start gap-2"><FileText className="w-4 h-4 mt-px flex-shrink-0" style={{ color: CYAN }} aria-hidden /><span className="min-w-0"><b className="text-[#1a2942] break-all">{f.name}</b><br /><span className="text-[#888]">{fmtSize(f.size)} · {fmtDateTime(f.at)}</span></span></div>
+                        {f ? <div className="flex items-start gap-2"><FileText className="w-4 h-4 mt-px flex-shrink-0" style={{ color: CYAN }} aria-hidden /><span className="min-w-0"><b className="text-[#1a2942] break-all">{f.name}</b><br /><span className="text-[#888]">{fmtSize(f.size)} · {f.fromProfile ? "Fetched from your profile" : `Uploaded ${fmtDateTime(f.at)}`}</span></span></div>
                           : <span className="text-[#999]">No file yet. Drop one here.</span>}
+                        {f && def.validity && (() => { const st = docState(f); return (
+                          <div className="mt-2 flex flex-wrap items-end gap-2">
+                            <label className="text-[10px] text-[#888]">Valid from<input type="date" aria-label={`${def.label} valid from`} disabled={!edit} value={f.validFrom || ""} max={f.validTo || undefined} onChange={e => setDocValidity(o.id, d, e.target.value, f.validTo || "")} className="block mt-0.5 rounded border border-[rgba(0,0,0,0.2)] px-1.5 py-1 text-xs text-[#1a2942] bg-white" /></label>
+                            <label className="text-[10px] text-[#888]">Valid to{def.mandatory ? " *" : ""}<input type="date" aria-label={`${def.label} valid to`} disabled={!edit} value={f.validTo || ""} min={f.validFrom || undefined} onChange={e => setDocValidity(o.id, d, f.validFrom || "", e.target.value)} className="block mt-0.5 rounded border border-[rgba(0,0,0,0.2)] px-1.5 py-1 text-xs text-[#1a2942] bg-white" /></label>
+                            {st && <span className={`mb-1 text-[10px] font-semibold rounded-full px-2 py-0.5 ${STATE_CLS[st]}`}>{st}</span>}
+                          </div>); })()}
                       </div>
                       <div className="flex items-center gap-2 md:justify-end">
                         <input ref={el => { fileRef.current[d] = el; }} type="file" className="sr-only" id={"u-" + d} accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e => { pick(d, e.target.files?.[0]); e.target.value = ""; }} />
-                        {!f && def.profileFile && <Btn size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setDoc(o.id, d, { name: def.profileFile!, size: 500000 }); ok(`${def.label} attached from your profile`); }}>Use from profile</Btn>}
-                        {f && <Btn size="sm" variant="ghost" aria-label={`Remove ${def.label}`} onClick={() => removeDoc(o.id, d)}><X className="w-3 h-3" aria-hidden />Remove</Btn>}
+                        {f && !(def.profileFile && def.mandatory) && <Btn size="sm" variant="ghost" aria-label={`Remove ${def.label}`} onClick={() => removeDoc(o.id, d)}><X className="w-3 h-3" aria-hidden />Remove</Btn>}
                         <Btn size="sm" variant="secondary" className="min-w-[92px]" onClick={() => fileRef.current[d]?.click()}><Upload className="w-3 h-3" aria-hidden />{f ? "Replace" : "Upload"}</Btn>
                       </div>
                     </div>); })}

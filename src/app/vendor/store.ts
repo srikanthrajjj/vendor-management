@@ -8,15 +8,17 @@ export type Status =
   | "Need Clarification" | "Awarded" | "Not Awarded" | "Closed";
 export type RespStatus = Exclude<Status, "Available" | "Closed">;
 
-export type DocDef = { label: string; mandatory: boolean; hint: string; profileFile?: string };
+export type DocDef = { label: string; mandatory: boolean; hint: string; profileFile?: string; validity?: boolean; template?: string };
 export type Opp = {
   id: string; no: string; title: string; loc: string;
   cur: string; budget: string; type: string; duration: string; summary: string;
   docs: string[]; deadline: Date; published: Date;
+  /** Optional terms of reference, shown to vendors on the advertisement */
+  contractType?: string; arrangement?: string; background?: string; purpose?: string; requirements?: string; torFile?: string; remarks?: string;
   crit: [string, number][]; state: "Draft" | "Published" | "Awarded"; awardedTo?: string;
 };
 export type Comment = { id: string; by: "vendor" | "hm"; text: string; at: string; file?: string };
-export type FileMeta = { name: string; size: number; at: string };
+export type FileMeta = { name: string; size: number; at: string; validFrom?: string; validTo?: string; fromProfile?: boolean };
 export type Resp = {
   status: RespStatus;
   docs: Record<string, FileMeta>; submittedAt: string | null; ref: string | null; replyBy: string | null;
@@ -58,12 +60,14 @@ export type State = {
 /* ───────── Reference data ───────── */
 export const DOCS: Record<string, DocDef> = {
   tech: { label: "Technical Proposal", mandatory: true, hint: "Methodology, work plan, team and delivery approach. PDF." },
-  fin: { label: "Financial Proposal", mandatory: true, hint: "Itemised price schedule in the offered currency. PDF or XLSX." },
-  reg: { label: "Company Registration Certificate", mandatory: true, hint: "Valid certificate of incorporation or equivalent.", profileFile: "Company-Registration-Certificate.pdf" },
-  tax: { label: "Tax Compliance Certificate", mandatory: true, hint: "Issued within the last 12 months.", profileFile: "Tax-Compliance-Certificate.pdf" },
-  coc: { label: "Signed Vendor Code of Conduct", mandatory: true, hint: "Signed and dated by an authorised signatory." },
-  ref: { label: "Past Performance References", mandatory: false, hint: "Up to three comparable contracts from the last five years." },
-  cert: { label: "Quality / Product Certifications", mandatory: false, hint: "ISO, CE, WHO prequalification or equivalent." },
+  fin: { label: "Financial Proposal", mandatory: true, hint: "Itemised price schedule in the offered currency. PDF or XLSX.", template: "Price-Schedule-Template" },
+  reg: { label: "Company Registration Certificate", mandatory: true, hint: "Valid certificate of incorporation or equivalent.", profileFile: "Company-Registration-Certificate.pdf", validity: true },
+  tax: { label: "Tax Compliance Certificate", mandatory: true, hint: "Issued within the last 12 months.", profileFile: "Tax-Compliance-Certificate.pdf", validity: true },
+  coc: { label: "Signed Vendor Code of Conduct", mandatory: true, hint: "Signed and dated by an authorised signatory.", template: "Vendor-Code-of-Conduct-Template" },
+  ref: { label: "Past Performance References", mandatory: false, hint: "Up to three comparable contracts from the last five years.", template: "Past-Performance-References-Template" },
+  cv: { label: "Up-to-date CV", mandatory: true, hint: "Your current curriculum vitae. PDF or Word." },
+  cover: { label: "Cover letter", mandatory: true, hint: "Why you are the right fit for this assignment. One page." },
+  cert: { label: "Quality / Product Certifications", mandatory: false, hint: "ISO, CE, WHO prequalification or equivalent.", validity: true },
 };
 export const CRITERIA: [string, number][] = [
   ["Technical compliance", 40], ["Price competitiveness", 30], ["Relevant experience", 20], ["Delivery timeline", 10],
@@ -74,6 +78,10 @@ const DAY = 864e5;
 export function addDays(n: number) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; }
 
 const RAW = [
+  { id: "adv0001130", no: "ADV0001130", title: "National Consultant: Mapping and Assessment of the Alternative Care System and Development of a National Childcare Reform Strategy, Nepal", loc: "Nepal", pub: -3, due: 5, cur: "USD", budget: "Negotiable", type: "Individual Consultancy", duration: "9.3 months", contractType: "Consultant", arrangement: "Home based with travel",
+    summary: "UNICEF is looking for a National Consultant to map and assess the alternative care system in Nepal and to lead development of the draft National Childcare Reform Strategy and implementation roadmap.",
+    background: "Nepal has established an important legal and policy foundation for the protection of children without adequate parental care, guided by the UN Convention on the Rights of the Child (CRC), the UN Guidelines for the Alternative Care of Children (2009) and the Constitution of Nepal (2015), which recognizes every child's right to proper care, upbringing, protection and development from both the family and the State. The Act Relating to Children, 2018 and the Rules Relating to Children, 2022 provide for a hierarchy of alternative care options, establish responsibilities for placement and monitoring, and regulate childcare homes.\n\nThe federal system has also redistributed child protection responsibilities across federal, provincial and local levels, with local governments and designated child protection structures expected to play a central role in identifying vulnerable children, supporting families, determining placements and monitoring care.", purpose: "The purpose of this assignment is to map and assess the alternative care landscape in Nepal and use the evidence generated to inform a comprehensive and actionable National Childcare Reform Strategy and phased implementation roadmap.\n\nThe assignment will be undertaken in two linked phases by an International Consultant and a National Consultant. In Phase 1, the International Consultant will lead the national mapping and functional assessment of the alternative care system, with support from the National Consultant. In Phase 2, the National Consultant will lead the development of the draft National Childcare Reform Strategy and implementation roadmap, based on the validated findings and recommendations, with technical support from the International Consultant. This ToR covers the National Consultant.", requirements: "UNICEF's core values of Care, Respect, Integrity, Trust and Accountability and Sustainability (CRITAS) underpin everything we do\nSelected candidates undergo reference and background checks, including verification of academic credentials and employment history\nCandidates with disabilities may be asked to submit supporting documentation in relation to their disability, in confidence", torFile: "TOR-TMC0008426.pdf", remarks: "UNICEF does not charge a processing fee at any stage of its recruitment, selection and hiring processes. UNICEF does not ask for applicants' bank account information.\n\nOnly shortlisted candidates will be contacted and advance to the next stage of the selection process.",
+    docs: ["cv", "cover", "fin", "tech"] },
   { id: "adv0001115", no: "ADV0001115", title: "Procurement and Deployment of Enterprise Document Management System (EDMS)", loc: "USA", pub: -9, due: 14, cur: "INR", budget: "1,20,00,000", type: "Open Tender", duration: "12 Months (Implementation) + 3 Years Annual Maintenance & Support (AMC)",
     summary: "This procurement seeks proposals from qualified technology vendors for the supply, implementation, configuration, and ongoing support of an Enterprise Document Management System (EDMS). The solution will provide secure document storage, version control, workflow automation, electronic approvals, advanced search capabilities, and seamless integration with existing enterprise applications. The objective is to improve operational efficiency, ensure regulatory compliance, strengthen information security, and enable centralized management of digital documents across the organization.",
     docs: ["tech", "fin", "reg", "tax", "coc", "ref"] },
@@ -180,8 +188,15 @@ export const money = (n: string | number) => Number(n).toLocaleString("en-US");
 export const unreadCount = (s: State) => s.notes.filter(n => !n.read).length;
 
 export type Check = { key: string; label: string; ok: boolean };
+/** Active, due for update (30 days or less left) or expired. Null when the document carries no expiry date. */
+export type DocState = "Active" | "Due for update" | "Expired";
+export function docState(f?: FileMeta): DocState | null {
+  if (!f?.validTo) return null;
+  const days = Math.floor((new Date(f.validTo + "T23:59:59").getTime() - Date.now()) / DAY);
+  return days < 0 ? "Expired" : days <= 30 ? "Due for update" : "Active";
+}
 export function checklist(o: Opp, r: Resp): Check[] {
-  return o.docs.filter(d => DOCS[d].mandatory || r.flags?.[d]).map(d => ({ key: d, label: r.flags?.[d] ? `${DOCS[d].label} resubmitted` : `${DOCS[d].label} attached`, ok: !!r.docs[d] && !r.flags?.[d] }));
+  return o.docs.filter(d => DOCS[d].mandatory || r.flags?.[d]).map(d => ({ key: d, label: r.flags?.[d] ? `${DOCS[d].label} resubmitted` : `${DOCS[d].label} attached`, ok: !!r.docs[d] && !r.flags?.[d] && (!DOCS[d].validity || !DOCS[d].mandatory || (!!r.docs[d].validTo && docState(r.docs[d]) !== "Expired")) && docState(r.docs[d]) !== "Expired" }));
 }
 
 /* Contracts */
@@ -207,6 +222,17 @@ const hist = (r: Resp, text: string) => r.history.push({ at: new Date().toISOStr
 const note = (s: State, opp: string, text: string, tab: Note["tab"]) =>
   s.notes.unshift({ id: Math.random().toString(36).slice(2), at: new Date().toISOString(), text, opp, tab, read: false });
 
+/** Mandatory documents already on the vendor's profile are attached automatically. The vendor can replace them but not remove them. */
+export const profileDoc = (d: string): FileMeta | null => {
+  const def = DOCS[d]; if (!def.profileFile || !def.mandatory) return null;
+  return { name: def.profileFile, size: 500000, at: new Date().toISOString(), fromProfile: true, validFrom: fmtIso(addDays(-200).toISOString()), validTo: fmtIso(addDays(d === "tax" ? 165 : 700).toISOString()) };
+};
+export function attachProfileDocs(id: string) {
+  commit(s => {
+    const r = s.resp[id], o = oppById(id); if (!r || !o || r.status !== "Draft") return;
+    for (const d of o.docs) { const m = profileDoc(d); if (m && !r.docs[d]) { r.docs[d] = m; hist(r, `${DOCS[d].label} attached from your profile`); } }
+  });
+}
 export function startResponse(id: string) {
   commit(s => {
     if (s.resp[id]) return;
@@ -217,9 +243,12 @@ export function startResponse(id: string) {
   });
 }
 export function saveDraft(id: string) { commit(s => { if (s.resp[id]) hist(s.resp[id], "Draft saved"); }); }
-export function setDoc(id: string, d: string, meta: { name: string; size: number }) {
+export function setDoc(id: string, d: string, meta: { name: string; size: number; validFrom?: string; validTo?: string }) {
   commit(s => { const r = s.resp[id]; if (!canEdit(r)) return; const had = !!r.docs[d]; if (r.flags?.[d]) { delete r.flags[d]; }
     r.docs[d] = { ...meta, at: new Date().toISOString() }; hist(r, `${had ? "Replaced" : "Uploaded"} ${DOCS[d].label} (${meta.name})`); });
+}
+export function setDocValidity(id: string, d: string, validFrom: string, validTo: string) {
+  commit(s => { const r = s.resp[id]; if (!canEdit(r) || !r.docs[d]) return; r.docs[d].validFrom = validFrom || undefined; r.docs[d].validTo = validTo || undefined; });
 }
 export function removeDoc(id: string, d: string) {
   commit(s => { const r = s.resp[id]; if (!canEdit(r)) return; delete r.docs[d]; hist(r, `Removed ${DOCS[d].label}`); });
@@ -311,7 +340,7 @@ export function hmCounts(s: State) {
   return { open: ADS.filter(o => adPhase(o) === "Open").length, toReview, waiting, evaluating: ADS.filter(o => adPhase(o) === "Evaluating").length, awarded: ADS.filter(o => adPhase(o) === "Awarded").length, drafts: ADS.filter(o => adPhase(o) === "Draft").length };
 }
 
-export type AdDraft = { id?: string; title: string; loc: string; cur: string; budget: string; type: string; duration: string; summary: string; docs: string[]; crit: [string, number][]; deadline: string };
+export type AdDraft = { id?: string; title: string; loc: string; cur: string; budget: string; type: string; duration: string; summary: string; docs: string[]; crit: [string, number][]; deadline: string; contractType?: string; arrangement?: string; background?: string; purpose?: string; requirements?: string; torFile?: string; remarks?: string };
 export function saveAd(d: AdDraft, publish: boolean): string {
   let id = d.id || "";
   commit(s => {
@@ -322,6 +351,7 @@ export function saveAd(d: AdDraft, publish: boolean): string {
     }
     const prev = s.ads.find(a => a.id === id);
     const rec: AdRecord = { id, no: id.toUpperCase(), title: d.title.trim(), loc: d.loc.trim(), cur: d.cur, budget: d.budget.trim(), type: d.type, duration: d.duration.trim(), summary: d.summary.trim(), docs: d.docs, crit: d.crit,
+      contractType: d.contractType?.trim() || undefined, arrangement: d.arrangement?.trim() || undefined, background: d.background?.trim() || undefined, purpose: d.purpose?.trim() || undefined, requirements: d.requirements?.trim() || undefined, torFile: d.torFile?.trim() || undefined, remarks: d.remarks?.trim() || undefined,
       deadline: new Date(d.deadline + "T23:59:00").toISOString(), published: prev && prev.state !== "Draft" ? prev.published : new Date().toISOString(), state: publish ? "Published" : "Draft" };
     if (prev) Object.assign(prev, rec); else s.ads.unshift(rec);
   });
