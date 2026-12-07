@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
-import { Award, FileText, Paperclip, Send } from "lucide-react";
+import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send } from "lucide-react";
 import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
-import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, TonePill, fail, inputCls, ok } from "./ui";
+import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, PillTabs, TonePill, fail, inputCls, ok } from "./ui";
 import { BidPill, PhasePill } from "./hmUi";
+import { PROFILES } from "./hmData";
 
 const TABS = [["responses", "Responses"], ["compare", "Compare scores"], ["details", "Details"]] as const;
 const mand = (d: string) => DOCS[d].mandatory;
@@ -15,7 +16,8 @@ export default function HMAdDetail({ id, tab, go }: { id: string; tab: string; g
   const bids = bidsFor(s, o.id), phase = adPhase(o), meta = s.adMeta[o.id];
   const reviewKey = tab.startsWith("review:") ? tab.slice(7) : null;
   const rb = reviewKey ? bids.find(b => b.key === reviewKey) : null;
-  const t = TABS.some(x => x[0] === tab) ? tab : "responses";
+  const cmpKeys = tab.startsWith("compare:") ? tab.slice(8).split(",").filter(Boolean) : null;
+  const t = cmpKeys ? "compare" : TABS.some(x => x[0] === tab) ? tab : "responses";
   const winner = meta?.awardedTo ? bids.find(b => b.key === meta.awardedTo) : null;
 
   if (rb) return <Review o={o} b={rb} go={go} />;
@@ -43,32 +45,118 @@ export default function HMAdDetail({ id, tab, go }: { id: string; tab: string; g
           </button>))}
       </div>
       {t === "responses" && <Responses o={o} bids={bids} go={go} />}
-      {t === "compare" && <Compare o={o} bids={bids} go={go} />}
+      {t === "compare" && (cmpKeys ? <SideBySide o={o} bids={bids.filter(b => cmpKeys.includes(b.key))} go={go} /> : <Compare o={o} bids={bids} go={go} />)}
       {t === "details" && <Details o={o} />}
     </div>
   );
 }
 
+type Stage = "all" | "Applied" | "Under Review" | "Need Clarification" | "Not Awarded" | "Awarded";
+const STAGES: [Stage, string][] = [["all", "All"], ["Applied", "To review"], ["Under Review", "Under review"], ["Need Clarification", "Waiting on vendor"], ["Not Awarded", "Not awarded"], ["Awarded", "Awarded"]];
+
 function Responses({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
   const s = useVendor();
+  const [stage, setStage] = useState<Stage>("all");
+  const [q, setQ] = useState("");
+  const [view, setView] = useState<"cards" | "list">("cards");
+  const [sel, setSel] = useState<string[]>([]);
   if (!bids.length) return <Card><Empty title="No responses yet">{adPhase(o) === "Draft" ? "Publish the advertisement to start receiving responses." : `Vendors can respond until ${fmtDate(o.deadline)}.`}</Empty></Card>;
-  const cols = "md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1.2fr_80px_90px]";
+  const rows = bids.filter(b => (stage === "all" || b.status === stage) && b.vendor.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const toggle = (k: string) => setSel(p => (p.includes(k) ? p.filter(x => x !== k) : p.length >= 3 ? (fail("You can compare up to 3 vendors."), p) : [...p, k]));
+  const info = (b: BidView) => ({ c: docCount(o, b), sc: totalScore(o.crit, s.evals[evalKey(o.id, b.key)]) });
+  const cols = "md:grid-cols-[28px_minmax(0,2.2fr)_1fr_1fr_1.2fr_80px_90px]";
   return (
-    <Card className="overflow-hidden">
-      <div className={`hidden md:grid ${cols} gap-x-4 px-5 py-2.5 bg-[#f8fafc] border-b border-[rgba(0,0,0,0.07)] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]`}><span>Vendor</span><span>Submitted</span><span>Mandatory docs</span><span>Status</span><span>Score</span><span /></div>
-      <ul>{bids.map(b => {
-        const c = docCount(o, b), sc = totalScore(o.crit, s.evals[evalKey(o.id, b.key)]);
-        return (
-          <li key={b.key} className={`grid grid-cols-2 ${cols} gap-x-4 gap-y-1 items-center px-5 py-3.5 border-t first:border-0 border-[rgba(0,0,0,0.07)] hover:bg-[#f8fafc]`}>
-            <div className="min-w-0"><p className="text-[13px] font-semibold text-[#1a2942] truncate">{b.vendor.name}{b.isMe && <span className="ml-1.5 text-[10px] font-semibold text-[#0b6d96] bg-[#e3f4fb] rounded-full px-1.5 py-0.5">Live vendor</span>}</p><p className="text-xs text-[#888]">{b.vendor.country}</p></div>
-            <span className="text-[13px] text-[#37495f] tabular-nums justify-self-end md:justify-self-start">{fmtDate(b.submittedAt)}</span>
-            <span className={`text-[13px] tabular-nums ${c.have < c.need ? "text-[#b4440c] font-semibold" : "text-[#37495f]"}`}>{c.have} of {c.need}</span>
-            <span><BidPill s={b.status} /></span>
-            <span className="text-[13px] font-bold text-[#1a2942] tabular-nums">{sc == null ? <span className="text-[#aaa] font-normal">Not scored</span> : `${sc}/100`}</span>
-            <span className="justify-self-end"><Btn size="sm" variant="secondary" onClick={() => go("hm-ads", o.id, "review:" + b.key)}>Review</Btn></span>
-          </li>);
-      })}</ul>
-    </Card>
+    <div className="flex flex-col gap-4">
+      <Card>
+        <PillTabs label="Response stage" value={stage} onChange={setStage} items={STAGES.filter(([k]) => k === "all" || bids.some(b => b.status === k)).map(([k, l]) => ({ key: k, label: l, count: k === "all" ? bids.length : bids.filter(b => b.status === k).length }))} />
+        <div className="p-4 flex items-center gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[220px] max-w-xl">
+            <label htmlFor="rs-q" className="sr-only">Search vendors</label>
+            <input id="rs-q" className={inputCls() + " pr-9"} placeholder="Search by vendor name" value={q} onChange={e => setQ(e.target.value)} />
+            <Search className="w-3.5 h-3.5 text-[#888] absolute right-3 top-1/2 -translate-y-1/2" aria-hidden />
+          </div>
+          <div className="flex rounded-lg border border-[rgba(0,0,0,0.12)] overflow-hidden" role="group" aria-label="View">
+            {([["cards", LayoutGrid, "Cards"], ["list", List, "List"]] as const).map(([k, Ic, l]) => (
+              <button key={k} onClick={() => setView(k)} aria-pressed={view === k} aria-label={l} title={l} className="px-3 py-2" style={{ backgroundColor: view === k ? "#e1f0fa" : "#fff", color: view === k ? "#0b5878" : "#6b7c8e" }}><Ic className="w-4 h-4" /></button>))}
+          </div>
+          <span className="text-xs text-[#888] ml-auto">{sel.length === 0 ? "Select up to 3 vendors to compare" : `${sel.length} selected`}</span>
+          <Btn disabled={sel.length < 2} onClick={() => go("hm-ads", o.id, "compare:" + sel.join(","))}>Compare vendors</Btn>
+        </div>
+      </Card>
+
+      {rows.length === 0 ? <Card><Empty title="No responses match">Clear the search or pick another stage.</Empty></Card> : view === "cards" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {rows.map(b => { const { c, sc } = info(b), on = sel.includes(b.key); return (
+            <Card key={b.key} className={`p-4 flex flex-col gap-3 ${on ? "!border-[#1cabe2] ring-2 ring-[#1cabe2]/30" : ""}`}>
+              <div className="flex items-start gap-3">
+                <input type="checkbox" aria-label={`Select ${b.vendor.name} to compare`} className="mt-1 w-4 h-4 accent-[#1cabe2]" checked={on} onChange={() => toggle(b.key)} />
+                <div className="flex-1 min-w-0"><p className="text-sm font-bold text-[#1a2942] truncate">{b.vendor.name}</p><p className="text-xs text-[#888]">{b.vendor.country}{b.isMe && " · Live vendor"}</p></div>
+                <BidPill s={b.status} />
+              </div>
+              <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px] border-t border-[rgba(0,0,0,0.07)] pt-3">
+                <dt className="text-[#6b7c8e]">Submitted</dt><dd className="text-right tabular-nums">{fmtDate(b.submittedAt)}</dd>
+                <dt className="text-[#6b7c8e]">Mandatory documents</dt><dd className={`text-right tabular-nums ${c.have < c.need ? "text-[#b4440c] font-semibold" : ""}`}>{c.have} of {c.need}</dd>
+                <dt className="text-[#6b7c8e]">Score</dt><dd className="text-right font-bold tabular-nums text-[#1a2942]">{sc == null ? <span className="text-[#aaa] font-normal">Not scored</span> : `${sc} / 100`}</dd>
+              </dl>
+              <Btn size="sm" variant="secondary" className="w-full" onClick={() => go("hm-ads", o.id, "review:" + b.key)}>Review</Btn>
+            </Card>); })}
+        </div>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className={`hidden md:grid ${cols} gap-x-4 px-5 py-2.5 bg-[#f8fafc] border-b border-[rgba(0,0,0,0.07)] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]`}><span /><span>Vendor</span><span>Submitted</span><span>Mandatory docs</span><span>Status</span><span>Score</span><span /></div>
+          <ul>{rows.map(b => { const { c, sc } = info(b); return (
+            <li key={b.key} className={`grid grid-cols-2 ${cols} gap-x-4 gap-y-1 items-center px-5 py-3.5 border-t first:border-0 border-[rgba(0,0,0,0.07)] hover:bg-[#f8fafc]`}>
+              <input type="checkbox" aria-label={`Select ${b.vendor.name} to compare`} className="w-4 h-4 accent-[#1cabe2]" checked={sel.includes(b.key)} onChange={() => toggle(b.key)} />
+              <div className="min-w-0"><p className="text-[13px] font-semibold text-[#1a2942] truncate">{b.vendor.name}{b.isMe && <span className="ml-1.5 text-[10px] font-semibold text-[#0b6d96] bg-[#e3f4fb] rounded-full px-1.5 py-0.5">Live vendor</span>}</p><p className="text-xs text-[#888]">{b.vendor.country}</p></div>
+              <span className="text-[13px] text-[#37495f] tabular-nums">{fmtDate(b.submittedAt)}</span>
+              <span className={`text-[13px] tabular-nums ${c.have < c.need ? "text-[#b4440c] font-semibold" : "text-[#37495f]"}`}>{c.have} of {c.need}</span>
+              <span><BidPill s={b.status} /></span>
+              <span className="text-[13px] font-bold text-[#1a2942] tabular-nums">{sc == null ? <span className="text-[#aaa] font-normal">Not scored</span> : `${sc}/100`}</span>
+              <span className="justify-self-end"><Btn size="sm" variant="secondary" onClick={() => go("hm-ads", o.id, "review:" + b.key)}>Review</Btn></span>
+            </li>); })}</ul>
+        </Card>)}
+    </div>
+  );
+}
+
+/** Side-by-side comparison of up to three vendors. */
+function SideBySide({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
+  const s = useVendor();
+  if (bids.length < 2) return <Card><Empty title="Pick at least two vendors"><Btn onClick={() => go("hm-ads", o.id, "responses")}>Back to responses</Btn></Empty></Card>;
+  const data = bids.map(b => { const ev = s.evals[evalKey(o.id, b.key)]; return { b, ev, total: totalScore(o.crit, ev), c: docCount(o, b) }; });
+  const best = Math.max(...data.map(d => d.total ?? -1));
+  const grid = { gridTemplateColumns: `minmax(150px,1fr) repeat(${data.length}, minmax(0,1.3fr))` };
+  const Row = ({ label, children }: { label: string; children: (d: typeof data[number], i: number) => React.ReactNode }) => (
+    <div className="grid items-center border-t border-[rgba(0,0,0,0.07)] text-[13px]" style={grid}>
+      <p className="px-5 py-3 text-[#6b7c8e]">{label}</p>
+      {data.map((d, i) => <div key={d.b.key} className="px-4 py-3">{children(d, i)}</div>)}
+    </div>);
+  return (
+    <div className="flex flex-col gap-4">
+      <div><Btn size="sm" variant="ghost" onClick={() => go("hm-ads", o.id, "responses")}>← Back to responses</Btn></div>
+      <Card className="overflow-x-auto">
+        <div className="min-w-[640px]">
+          <div className="grid bg-[#f8fafc]" style={grid}>
+            <p className="px-5 py-4 text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e] self-end">Vendor</p>
+            {data.map(d => <div key={d.b.key} className="px-4 py-4"><p className="text-sm font-bold text-[#1a2942]">{d.b.vendor.name}</p><p className="text-xs text-[#888] mb-2">{d.b.vendor.country}</p><BidPill s={d.b.status} /></div>)}
+          </div>
+          <Row label="Vendor type">{d => PROFILES[d.b.key]?.type ?? "Not available"}</Row>
+          <Row label="Years in business">{d => PROFILES[d.b.key]?.years ?? "Not available"}</Row>
+          <Row label="Similar contracts delivered">{d => PROFILES[d.b.key]?.similar ?? "Not available"}</Row>
+          <Row label="Current client">{d => PROFILES[d.b.key]?.currentClient ?? "Not available"}</Row>
+          <Row label="Key capabilities">{d => PROFILES[d.b.key]?.capabilities.join(", ") ?? "Not available"}</Row>
+          <Row label="Certifications">{d => PROFILES[d.b.key]?.certs.join(", ") || "None listed"}</Row>
+          <Row label="Submitted">{d => <span className="tabular-nums">{fmtDate(d.b.submittedAt)}</span>}</Row>
+          <Row label="Mandatory documents">{d => <span className={d.c.have < d.c.need ? "text-[#b4440c] font-semibold" : ""}>{d.c.have} of {d.c.need}</span>}</Row>
+          {o.crit.map(([n, w], k) => {
+            const top = Math.max(...data.map(d => d.ev?.scores[k] ?? -1));
+            return <Row key={n} label={`${n} (${w}%)`}>{d => { const v = d.ev?.scores[k]; return v == null ? <span className="text-[#bbb]">Not scored</span> : <span className={`tabular-nums ${v === top ? "font-bold text-[#00693a]" : ""}`}>{v} / 10</span>; }}</Row>; })}
+          <Row label="Weighted total">{d => d.total == null ? <span className="text-[#bbb]">Not scored</span> : <span className={`text-base font-bold tabular-nums ${d.total === best ? "text-[#00693a]" : "text-[#1a2942]"}`}>{d.total} / 100{d.total === best && <span className="ml-2 text-[10px] font-semibold bg-[#dff3e8] text-[#00693a] rounded-full px-2 py-0.5">Highest</span>}</span>}</Row>
+          <Row label="">{d => <Btn size="sm" onClick={() => go("hm-ads", o.id, "review:" + d.b.key)}>Review and decide</Btn>}</Row>
+        </div>
+      </Card>
+      <p className="text-xs text-[#888]">The highest score on each criterion is shown in green. Awarding happens from each vendor's review page.</p>
+    </div>
   );
 }
 

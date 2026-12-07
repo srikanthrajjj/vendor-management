@@ -10,6 +10,18 @@ export const VENDORS: Vendor[] = [
   { key: "v6", name: "Lumen Health Equipment Co", country: "Ghana", contact: "Kofi Mensah", email: "kofi@lumen.example" },
   { key: "v7", name: "Orion Technical Services", country: "UAE", contact: "Sara Al Mansoori", email: "sara@orion.example" },
 ];
+/** Profile facts shown side by side when comparing vendors. */
+export type VendorProfile = { type: string; years: number; similar: number; capabilities: string[]; certs: string[]; currentClient: string };
+export const PROFILES: Record<string, VendorProfile> = {
+  v1: { type: "Company", years: 11, similar: 7, capabilities: ["IT equipment supply", "Installation and training", "Maintenance contracts"], certs: ["ISO 9001"], currentClient: "Kenya Ministry of Education" },
+  v2: { type: "Company", years: 9, similar: 5, capabilities: ["Medical equipment", "Cold chain", "Warranty and service"], certs: ["ISO 9001", "ISO 13485"], currentClient: "Gauteng Department of Health" },
+  v3: { type: "Company", years: 18, similar: 14, capabilities: ["Global procurement", "Freight and customs", "Warehousing"], certs: ["ISO 9001", "ISO 14001"], currentClient: "Danish Red Cross" },
+  v4: { type: "Company", years: 7, similar: 4, capabilities: ["Document management", "Software deployment", "Scanning services"], certs: ["ISO 27001"], currentClient: "Government of Karnataka" },
+  v5: { type: "Company", years: 15, similar: 9, capabilities: ["Regional logistics", "Customs clearance", "Last-mile delivery"], certs: ["ISO 9001"], currentClient: "WFP Lebanon" },
+  v6: { type: "Company", years: 6, similar: 3, capabilities: ["Medical supplies", "Water and sanitation kits"], certs: ["ISO 13485"], currentClient: "Ghana Health Service" },
+  v7: { type: "Company", years: 12, similar: 8, capabilities: ["Technical services", "Mobile units", "Fleet maintenance"], certs: ["ISO 9001", "ISO 45001"], currentClient: "Dubai Municipality" },
+  me: { type: "Individual Consultants", years: 8, similar: 6, capabilities: ["Contract management", "Tender evaluation", "Supply chain"], certs: [], currentClient: "Not available" },
+};
 const DAY = 864e5;
 const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
 const slug = (s: string) => s.split(" ")[0].replace(/[^A-Za-z]/g, "");
