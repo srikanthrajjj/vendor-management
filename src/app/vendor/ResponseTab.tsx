@@ -6,7 +6,7 @@ import {
 } from "./store";
 import { Btn, Card, CardHead, Nav, CYAN, ok, fail } from "./ui";
 
-const ALLOWED = /\.(pdf|docx?|xlsx?|zip|png|jpe?g)$/i;
+const ALLOWED = /\.(pdf|docx?|xlsx?|png|jpe?g)$/i;
 
 /* Read-only list of the documents on a submitted response */
 function DocsSummary({ o, r }: { o: Opp; r: Resp }) {
@@ -65,7 +65,7 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
   function pick(d: string, file?: File) {
     if (!file) return;
     if (file.size > 10 * 1048576) return fail("File is larger than 10 MB");
-    if (!ALLOWED.test(file.name)) return fail("Unsupported file type. Use PDF, Word, Excel, ZIP or an image.");
+    if (!ALLOWED.test(file.name)) return fail("Unsupported file type. Use PDF, Word, Excel or an image.");
     setDoc(o.id, d, { name: file.name, size: file.size }); setSavedAt(new Date().toISOString());
     ok(`${DOCS[d].label} uploaded`);
   }
@@ -100,7 +100,7 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
 
             {(
               <>
-                <CardHead title="Document upload" sub="Attach each required document. PDF, Word, Excel, ZIP or image, up to 10 MB."
+                <CardHead title="Document upload" sub="Attach each required document. PDF, Word, Excel or image, up to 10 MB."
                   right={<div className="text-right text-xs"><span className="font-semibold text-[#1a2942]">{have} of {reqDocs.length}</span> <span className="text-[#888]">mandatory attached</span>
                     <div className="h-1.5 w-36 bg-[#e8eff7] rounded-full mt-1.5 overflow-hidden"><div className="h-full" style={{ width: `${reqDocs.length ? (have / reqDocs.length) * 100 : 0}%`, backgroundColor: CYAN }} /></div></div>} />
                 <div className="p-5 flex flex-col gap-3">
@@ -119,7 +119,7 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
                           : <span className="text-[#999]">No file yet. Drop one here.</span>}
                       </div>
                       <div className="flex items-center gap-2 md:justify-end">
-                        <input ref={el => { fileRef.current[d] = el; }} type="file" className="sr-only" id={"u-" + d} accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.png,.jpg,.jpeg" onChange={e => { pick(d, e.target.files?.[0]); e.target.value = ""; }} />
+                        <input ref={el => { fileRef.current[d] = el; }} type="file" className="sr-only" id={"u-" + d} accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e => { pick(d, e.target.files?.[0]); e.target.value = ""; }} />
                         {!f && def.profileFile && <Btn size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setDoc(o.id, d, { name: def.profileFile!, size: 500000 }); ok(`${def.label} attached from your profile`); }}>Use from profile</Btn>}
                         {f && <Btn size="sm" variant="ghost" aria-label={`Remove ${def.label}`} onClick={() => removeDoc(o.id, d)}><X className="w-3 h-3" aria-hidden />Remove</Btn>}
                         <Btn size="sm" variant="secondary" className="min-w-[92px]" onClick={() => fileRef.current[d]?.click()}><Upload className="w-3 h-3" aria-hidden />{f ? "Replace" : "Upload"}</Btn>

@@ -298,16 +298,16 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
   const pick = (f?: File) => {
     if (!f) return;
     if (f.size > 10 * 1048576) return fail("File is larger than 10 MB");
-    if (!/\.(pdf|docx?|xlsx?|zip|png|jpe?g)$/i.test(f.name)) return fail("Unsupported file type. Use PDF, Word, Excel, ZIP or an image.");
+    if (!/\.(pdf|docx?|xlsx?|png|jpe?g)$/i.test(f.name)) return fail("Unsupported file type. Use PDF, Word, Excel or an image.");
     commitP(p => { p.docs.unshift({ id: uid(), name: f.name, kind, size: f.size, at: new Date().toISOString(), status: "Pending" }); }); raise("Supporting document added", "Supporting Documents", [{ label: "Document", from: "—", to: f.name }], { proof: f.name });
   };
   return (
     <Card className="overflow-hidden">
       <div className="p-5 border-b border-[rgba(0,0,0,0.07)] flex items-end gap-3 flex-wrap">
         <div className="w-56"><SelectField id="doc-kind" label="Document type" value={kind} onChange={setKind} options={DOC_KINDS} /></div>
-        <input ref={input} type="file" className="sr-only" id="doc-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.png,.jpg,.jpeg" onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={input} type="file" className="sr-only" id="doc-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <Btn onClick={() => input.current?.click()}><Upload className="w-3 h-3" aria-hidden />Upload document</Btn>
-        <p className="text-xs text-[#888] pb-2.5">PDF, Word, Excel, ZIP or image, up to 10 MB.</p>
+        <p className="text-xs text-[#888] pb-2.5">PDF, Word, Excel or image, up to 10 MB.</p>
       </div>
       {docs.length === 0 ? <Empty title="No documents uploaded yet" /> : (
         <ul>{docs.map(d => (
