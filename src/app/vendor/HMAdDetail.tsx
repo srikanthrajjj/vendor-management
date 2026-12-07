@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send, Sparkles } from "lucide-react";
 import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, hmReject, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
 import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, PillTabs, TonePill, fail, inputCls, ok } from "./ui";
-import { BidPill, PhasePill } from "./hmUi";
+import { Avatar, BidPill, PhasePill, vendorRef } from "./hmUi";
 import { PROFILES } from "./hmData";
 import { AiResult, aiCompare } from "./hmAi";
 
@@ -90,14 +90,20 @@ function Responses({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
           {rows.map(b => { const { c, sc } = info(b), on = sel.includes(b.key); return (
             <Card key={b.key} className={`p-4 flex flex-col gap-3 ${on ? "!border-[#1cabe2] ring-2 ring-[#1cabe2]/30" : ""}`}>
               <div className="flex items-start gap-3">
+                <Avatar name={b.vendor.name} k={b.key} size={44} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-[#1a2942] truncate">{b.vendor.name}</p>
+                  <p className="text-xs text-[#6b7c8e]">{PROFILES[b.key]?.type ?? "Company"} · {b.vendor.country}{b.isMe && " · Live vendor"}</p>
+                  <p className="text-xs text-[#888] mt-0.5 tabular-nums">{vendorRef(b.key)}</p>
+                  <p className="text-xs text-[#888] truncate">{b.vendor.email}</p>
+                </div>
                 <input type="checkbox" aria-label={`Select ${b.vendor.name} to compare`} className="mt-1 w-4 h-4 accent-[#1cabe2]" checked={on} onChange={() => toggle(b.key)} />
-                <div className="flex-1 min-w-0"><p className="text-sm font-bold text-[#1a2942] truncate">{b.vendor.name}</p><p className="text-xs text-[#888]">{b.vendor.country}{b.isMe && " · Live vendor"}</p></div>
-                <BidPill s={b.status} />
               </div>
+              <div className="flex items-center gap-2 flex-wrap"><BidPill s={b.status} /><span className="text-xs text-[#6b7c8e]">Submitted {fmtDate(b.submittedAt)}</span></div>
               <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px] border-t border-[rgba(0,0,0,0.07)] pt-3">
-                <dt className="text-[#6b7c8e]">Submitted</dt><dd className="text-right tabular-nums">{fmtDate(b.submittedAt)}</dd>
                 <dt className="text-[#6b7c8e]">Mandatory documents</dt><dd className={`text-right tabular-nums ${c.have < c.need ? "text-[#b4440c] font-semibold" : ""}`}>{c.have} of {c.need}</dd>
-                <dt className="text-[#6b7c8e]">Score</dt><dd className="text-right font-bold tabular-nums text-[#1a2942]">{sc == null ? <span className="text-[#aaa] font-normal">Not scored</span> : `${sc} / 100`}</dd>
+                {o.crit.map(([n], k) => { const v = s.evals[evalKey(o.id, b.key)]?.scores[k]; return <Fragment key={n}><dt className="text-[#6b7c8e] truncate pr-2">{n}</dt><dd className="text-right tabular-nums">{v == null ? <span className="text-[#bbb]">–</span> : v}</dd></Fragment>; })}
+                <dt className="font-bold text-[#1a2942] border-t border-[rgba(0,0,0,0.07)] pt-1.5">Weighted score</dt><dd className="text-right font-bold tabular-nums text-[#1a2942] border-t border-[rgba(0,0,0,0.07)] pt-1.5">{sc == null ? <span className="text-[#aaa] font-normal">Not scored</span> : `${sc} / 100`}</dd>
               </dl>
               <Btn size="sm" variant="secondary" className="w-full" onClick={() => go("hm-ads", o.id, "review:" + b.key)}>Review</Btn>
             </Card>); })}
@@ -108,7 +114,7 @@ function Responses({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
           <ul>{rows.map(b => { const { c, sc } = info(b); return (
             <li key={b.key} className={`grid grid-cols-2 ${cols} gap-x-4 gap-y-1 items-center px-5 py-3.5 border-t first:border-0 border-[rgba(0,0,0,0.07)] hover:bg-[#f8fafc]`}>
               <input type="checkbox" aria-label={`Select ${b.vendor.name} to compare`} className="w-4 h-4 accent-[#1cabe2]" checked={sel.includes(b.key)} onChange={() => toggle(b.key)} />
-              <div className="min-w-0"><p className="text-[13px] font-semibold text-[#1a2942] truncate">{b.vendor.name}{b.isMe && <span className="ml-1.5 text-[10px] font-semibold text-[#0b6d96] bg-[#e3f4fb] rounded-full px-1.5 py-0.5">Live vendor</span>}</p><p className="text-xs text-[#888]">{b.vendor.country}</p></div>
+              <div className="min-w-0 flex items-center gap-3"><Avatar name={b.vendor.name} k={b.key} /><div className="min-w-0"><p className="text-[13px] font-semibold text-[#1a2942] truncate">{b.vendor.name}{b.isMe && <span className="ml-1.5 text-[10px] font-semibold text-[#0b6d96] bg-[#e3f4fb] rounded-full px-1.5 py-0.5">Live vendor</span>}</p><p className="text-xs text-[#888] truncate">{vendorRef(b.key)} · {b.vendor.email}</p></div></div>
               <span className="text-[13px] text-[#37495f] tabular-nums">{fmtDate(b.submittedAt)}</span>
               <span className={`text-[13px] tabular-nums ${c.have < c.need ? "text-[#b4440c] font-semibold" : "text-[#37495f]"}`}>{c.have} of {c.need}</span>
               <span><BidPill s={b.status} /></span>
@@ -133,7 +139,7 @@ function SideBySide({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
   const Row = ({ label, children }: { label: string; children: (d: typeof data[number], i: number) => React.ReactNode }) => (
     <div className="grid items-center border-t border-[rgba(0,0,0,0.07)] text-[13px]" style={grid}>
       <p className="px-5 py-3 text-[#6b7c8e]">{label}</p>
-      {data.map((d, i) => <div key={d.b.key} className="px-4 py-3">{children(d, i)}</div>)}
+      {data.map((d, i) => <div key={d.b.key} className="px-4 py-3 text-center">{children(d, i)}</div>)}
     </div>);
   return (
     <div className="flex flex-col gap-4">
@@ -168,8 +174,8 @@ function SideBySide({ o, bids, go }: { o: Opp; bids: BidView[]; go: Nav }) {
       <Card className="overflow-x-auto">
         <div className="min-w-[640px]">
           <div className="grid bg-[#f8fafc]" style={grid}>
-            <p className="px-5 py-4 text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e] self-end">Vendor</p>
-            {data.map(d => <div key={d.b.key} className="px-4 py-4"><p className="text-sm font-bold text-[#1a2942]">{d.b.vendor.name}</p><p className="text-xs text-[#888] mb-2">{d.b.vendor.country}</p><BidPill s={d.b.status} /></div>)}
+            <div className="px-5 py-4 self-center flex flex-col gap-2 text-xs font-semibold text-[#0b6d96]"><span>Vendors →</span><span className="border-t border-[rgba(0,0,0,0.08)] pt-2">Parameters ↓</span></div>
+            {data.map(d => <div key={d.b.key} className="px-4 py-5 flex flex-col items-center text-center gap-1"><Avatar name={d.b.vendor.name} k={d.b.key} size={44} /><p className="text-sm font-bold text-[#1a2942] mt-1">{d.b.vendor.name}</p><p className="text-xs text-[#6b7c8e] tabular-nums">{vendorRef(d.b.key)}</p><p className="text-xs text-[#888]">{d.b.vendor.email}</p><p className="text-xs text-[#888] mb-1.5">{d.b.vendor.country}</p><BidPill s={d.b.status} /></div>)}
           </div>
           <Row label="Vendor type">{d => PROFILES[d.b.key]?.type ?? "Not available"}</Row>
           <Row label="Years in business">{d => PROFILES[d.b.key]?.years ?? "Not available"}</Row>
