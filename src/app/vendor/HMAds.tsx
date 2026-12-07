@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { ADS, AdDraft, AdPhase, DOCS, addDays, adPhase, bidsFor, countdown, fmtDate, oppById, saveAd, useVendor } from "./store";
-import { Btn, Card, CardHead, Empty, Field, ListToolbar, Nav, PageHeader, Pager, PillTabs, fail, inputCls, ok } from "./ui";
+import { Btn, Card, CardHead, Empty, Field, Nav, PageHeader, Pager, PillTabs, TonePill, fail, inputCls, ok } from "./ui";
 import { PhasePill } from "./hmUi";
 
 const TABS: [string, string, (p: AdPhase) => boolean][] = [
   ["all", "All", () => true], ["open", "Open", p => p === "Open"], ["evaluating", "Closed, evaluating", p => p === "Evaluating"], ["awarded", "Awarded", p => p === "Awarded"], ["draft", "Drafts", p => p === "Draft"],
 ];
 const PAGE = 10;
+/** Review status shown against each advertisement in the list. */
+function ReviewPill({ phase, n, review }: { phase: AdPhase; n: number; review: number }) {
+  if (phase === "Draft" || phase === "Awarded") return <PhasePill p={phase} />;
+  if (n === 0) return <TonePill tone="muted">No responses</TonePill>;
+  return review > 0 ? <TonePill tone="alert">To review</TonePill> : <TonePill tone="warn">Under review</TonePill>;
+}
 const COLS = "md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_150px]";
 
 export function HMAdList({ tab, go }: { tab: string; go: Nav }) {
@@ -38,11 +44,11 @@ export function HMAdList({ tab, go }: { tab: string; go: Nav }) {
               return (
                 <li key={o.id} className={`grid grid-cols-2 ${COLS} gap-x-4 gap-y-1 items-center px-5 py-3.5 border-t first:border-0 border-[rgba(0,0,0,0.07)] hover:bg-[#f8fafc]`}>
                   <p><button onClick={() => go(phase === "Draft" ? "hm-publish" : "hm-ads", o.id, phase === "Draft" ? "" : "responses")} aria-label={`Open ${o.no}`} className="text-sm font-bold text-[#0b6d96] tabular-nums hover:underline underline-offset-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1cabe2]">{o.no}</button></p>
-                  <span className="md:hidden justify-self-end"><PhasePill p={phase} /></span>
+                  <span className="md:hidden justify-self-end"><ReviewPill phase={phase} n={bids.length} review={review} /></span>
                   <p className="col-span-2 md:col-span-1 min-w-0"><button onClick={() => go(phase === "Draft" ? "hm-publish" : "hm-ads", o.id, phase === "Draft" ? "" : "responses")} className="text-[13px] font-semibold text-[#1a2942] truncate max-w-full text-left hover:underline underline-offset-2">{o.title || "Untitled draft"}</button></p>
                   <div className="text-[13px] text-[#37495f] tabular-nums">{phase === "Draft" ? "—" : fmtDate(o.deadline)}{phase === "Open" && <p className="text-xs text-[#6b7c8e]">{countdown(o)}</p>}</div>
-                  <p className="text-[13px] text-[#37495f]"><b className="text-[#0f1f38]">{bids.length}</b>{review > 0 && <span className="text-[#b4440c] font-semibold"> · {review} to review</span>}</p>
-                  <span className="hidden md:block justify-self-end"><PhasePill p={phase} /></span>
+                  <p className="text-[13px] text-[#37495f]"><b className="text-[#0f1f38]">{bids.length}</b></p>
+                  <span className="hidden md:block justify-self-end"><ReviewPill phase={phase} n={bids.length} review={review} /></span>
                 </li>);
             })}</ul>)}
         </Card>
