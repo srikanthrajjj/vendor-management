@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ReactNode, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Lock, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { addDataUpdate, fmtDate, fmtSize } from "./store";
@@ -59,6 +59,7 @@ const monthLabel = (m: string) => m ? new Date(m + "-01").toLocaleDateString("en
 /* ───────── Shared UI ───────── */
 /** One-line description shown under the page title (the sidebar already says where you are). */
 export const PROFILE_SUB: Record<string, string> = {
+  "Profile Information": "Your details, experience, education and skills in one place.",
   "Basic Information": "Your personal, address and contact details as they appear on contracts.",
   Experience: "Roles that show your background in procurement and delivery.",
   Education: "Degrees and qualifications.",
@@ -68,9 +69,11 @@ export const PROFILE_SUB: Record<string, string> = {
 };
 
 /** Renders its children into the page header's action slot (top right), so cards carry content only. */
+const SlotCtx = createContext("profile-actions");
 export function HeaderAction({ children }: { children: ReactNode }) {
+  const slot = useContext(SlotCtx);
   const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => { setEl(document.getElementById("profile-actions")); }, []);
+  useEffect(() => { setEl(document.getElementById(slot)); }, [slot]);
   return el ? createPortal(children, el) : null;
 }
 
@@ -322,7 +325,23 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
 }
 
 /* ───────── Router ───────── */
+const PROFILE_PARTS = ["Basic Information", "Experience", "Education", "Professional Skills"];
 export default function ProfileSection({ name }: { name: string }) {
+  if (name !== "Profile Information") return <ProfilePart name={name} />;
+  return (
+    <div className="flex flex-col gap-8">
+      {PROFILE_PARTS.map(n => { const slot = "slot-" + n.replace(/\s/g, ""); return (
+        <section key={n} aria-labelledby={slot + "-h"}>
+          <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+            <h2 id={slot + "-h"} className="text-sm font-bold text-[#1a2942]">{n}</h2>
+            <div id={slot} className="flex items-center gap-2" />
+          </div>
+          <SlotCtx.Provider value={slot}><ProfilePart name={n} /></SlotCtx.Provider>
+        </section>); })}
+    </div>
+  );
+}
+function ProfilePart({ name }: { name: string }) {
   const p = useProfile();
   if (name === "Basic Information") return (
     <FormSection<Info & ContactInfo> key={name} title="Basic information update" area="Basic Information" value={{ ...p.info, ...p.contact }}
