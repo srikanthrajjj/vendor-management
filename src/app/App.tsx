@@ -64,7 +64,7 @@ const navItems = [
   { id: "invoices", label: "My Invoices", icon: Receipt, children: [{ label: "Submit new invoice", key: "submit", live: true }, { label: "Pending my action", key: "mine", live: true }, { label: "Pending UNICEF action", key: "unicef", live: true }, { label: "Closed invoices", key: "closed", live: true }] },
   { id: "notifications", label: "My Notifications", icon: Bell, children: [{ label: "Opportunities", key: "opportunities", live: true }, { label: "Invoices", key: "invoices", live: true }, { label: "Cases", key: "cases", live: true }] },
   { id: "dataupdates", label: "My Data Updates", icon: RefreshCw, children: [{ label: "Open", key: "open", live: true }, { label: "Completed", key: "completed", live: true }, { label: "Rejected", key: "rejected", live: true }, { label: "Suspended", key: "suspended", live: true }] },
-  { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Contact","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: true })) },
+  { id: "profile", label: "My Profile", icon: User, children: ["Basic Information","Experience","Education","Professional Skills","Banking","Supporting Documents"].map(l => ({ label: l, key: l, live: true })) },
 ];
 
 const hmNav = [
@@ -811,7 +811,7 @@ export default function App() {
           </div>
 
           <div className="p-6">
-            {noticeOpen && ["Basic Information", "Contact"].includes(activeSubNav) && (
+            {noticeOpen && activeSubNav === "Basic Information" && (
               <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-[#bfe3f4] bg-[#eaf6fc] px-4 py-3">
                 <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-[#0b6d96]" aria-hidden />
                 <p className="flex-1 text-[13px] text-[#0b4a66] leading-relaxed">These are the details UNICEF holds on record for you. To change any of them, select <b>Request changes</b>. Address and Tax ID changes apply immediately. All other changes are reviewed and need supporting documents.</p>

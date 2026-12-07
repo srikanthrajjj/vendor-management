@@ -59,8 +59,7 @@ const monthLabel = (m: string) => m ? new Date(m + "-01").toLocaleDateString("en
 /* ───────── Shared UI ───────── */
 /** One-line description shown under the page title (the sidebar already says where you are). */
 export const PROFILE_SUB: Record<string, string> = {
-  "Basic Information": "Your personal details as they appear on contracts.",
-  Contact: "How UNICEF reaches you about applications and contracts.",
+  "Basic Information": "Your personal, address and contact details as they appear on contracts.",
   Experience: "Roles that show your background in procurement and delivery.",
   Education: "Degrees and qualifications.",
   "Professional Skills": "Skills help Hiring Managers see where you fit.",
@@ -326,23 +325,21 @@ function DocsSection({ docs }: { docs: PDoc[] }) {
 export default function ProfileSection({ name }: { name: string }) {
   const p = useProfile();
   if (name === "Basic Information") return (
-    <FormSection<Info> key={name} title="Basic information update" area="Basic Information" value={p.info}
-      apply={(pr, v) => { pr.info = v; }}
+    <FormSection<Info & ContactInfo> key={name} title="Basic information update" area="Basic Information" value={{ ...p.info, ...p.contact }}
+      apply={(pr, v) => {
+        pr.info = { vendorId: v.vendorId, vendorName: v.vendorName, category: v.category, title: v.title, firstName: v.firstName, lastName: v.lastName, dob: v.dob, gender: v.gender, nationality: v.nationality, residence: v.residence, language: v.language, taxId: v.taxId };
+        pr.contact = { email: v.email, phone: v.phone, altPhone: v.altPhone, address: v.address, city: v.city, postal: v.postal, country: v.country };
+      }}
       fields={[
         { group: "Identification", key: "vendorId", label: "Vendor ID", locked: true }, { group: "Identification", key: "vendorName", label: "Vendor name", locked: true },
         { group: "Identification", key: "category", label: "Contract category", locked: true }, { group: "Identification", key: "taxId", label: "Tax ID", instant: true },
         { group: "Personal details", key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { group: "Personal details", key: "firstName", label: "First name", proof: true },
         { group: "Personal details", key: "lastName", label: "Last name", proof: true }, { group: "Personal details", key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
         { group: "Personal details", key: "dob", label: "Date of birth", type: "date", proof: true }, { group: "Personal details", key: "nationality", label: "Nationality" },
-        { group: "Personal details", key: "residence", label: "Country of residence" }, { group: "Personal details", key: "language", label: "Preferred language" }]} />
-  );
-  if (name === "Contact") return (
-    <FormSection<ContactInfo> key={name} title="Contact details update" area="Contact" value={p.contact}
-      apply={(pr, v) => { pr.contact = v; }}
-      fields={[
-        { group: "Contact details", key: "email", label: "Email", type: "email", locked: true, lockNote: "Can’t be edited" }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
+        { group: "Personal details", key: "residence", label: "Country of residence" }, { group: "Personal details", key: "language", label: "Preferred language" },
         { group: "Address details", instant: true, key: "address", label: "Address" }, { group: "Address details", instant: true, key: "city", label: "City" },
-        { group: "Address details", instant: true, key: "postal", label: "Postal code" }, { group: "Address details", instant: true, key: "country", label: "Country" }]} />
+        { group: "Address details", instant: true, key: "postal", label: "Postal code" }, { group: "Address details", instant: true, key: "country", label: "Country" },
+        { group: "Contact details", key: "email", label: "Email", type: "email", locked: true, lockNote: "Can’t be edited" }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" }]} />
   );
   if (name === "Experience") return (
     <ListSection<Exp> addLabel="Add experience" what="Experience" area="Experience" describe={x => `${x.role}, ${x.org} (${monthLabel(x.from)} – ${x.to ? monthLabel(x.to) : "Present"})`} items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"
