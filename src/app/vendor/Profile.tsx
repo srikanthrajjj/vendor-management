@@ -49,9 +49,9 @@ const useProfile = () => useSyncExternalStore(cb => { psubs.add(cb); return () =
 const uid = () => Math.random().toString(36).slice(2, 8);
 /** Every change becomes a data-update case, tracked under My Data Updates. */
 type Change = { label: string; from: string; to: string };
-const raise = (title: string, area: string, changes: Change[], extra?: { proof?: string; reason?: string }) => {
+const raise = (title: string, area: string, changes: Change[], extra?: { proof?: string; reason?: string; instant?: boolean }) => {
   const id = addDataUpdate({ title, area, changes, ...extra });
-  ok(`Your request has been submitted. Case number: ${id}. Track it in My Data Updates.`, 8000);
+  ok(extra?.instant ? `Your changes are applied. Case number: ${id}. See it in My Data Updates.` : `Your request has been submitted. Case number: ${id}. Track it in My Data Updates.`, 8000);
   return id;
 };
 const monthLabel = (m: string) => m ? new Date(m + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
@@ -104,7 +104,7 @@ function SelectField({ id, label, value, onChange, options }: { id: string; labe
    Left: what UNICEF holds today (read-only). Right: type a new value only where something changes; a blank box means "no change".
    Locked fields are managed by UNICEF. Sensitive fields (name, date of birth, tax ID) need a supporting document.
    Nothing is sent until the change summary has been reviewed. */
-type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; options?: string[]; locked?: boolean; lockNote?: string; proof?: boolean };
+type FieldDef<T> = { key: keyof T & string; label: string; group: string; type?: string; options?: string[]; locked?: boolean; lockNote?: string; proof?: boolean; instant?: boolean };
 function FormSection<T extends Record<string, string>>({ title, area, value, fields, apply }: { title: string; area: string; value: T; fields: FieldDef<T>[]; apply: (p: Profile, v: T) => void }) {
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -117,6 +117,7 @@ function FormSection<T extends Record<string, string>>({ title, area, value, fie
   const val = (f: FieldDef<T>) => (draft[f.key] ?? "").trim();
   const changed = fields.filter(f => !f.locked && val(f) && val(f) !== value[f.key]);
   const needsProof = changed.some(f => f.proof);
+  const allInstant = changed.length > 0 && changed.every(f => f.instant);
   const reset = () => { setEdit(false); setReview(false); setDraft({}); setReason(""); setProof(null); };
   const pickProof = (f?: File) => {
     if (!f) return;
@@ -127,7 +128,7 @@ function FormSection<T extends Record<string, string>>({ title, area, value, fie
   const submit = () => {
     const next = { ...value }; changed.forEach(f => { (next as Record<string, string>)[f.key] = val(f); });
     commitP(p => apply(p, next));
-    raise(title, area, changed.map(f => ({ label: f.label, from: show(f, value[f.key]), to: show(f, val(f)) })), { proof: needsProof ? proof ?? undefined : undefined, reason: reason.trim() || undefined });
+    raise(title, area, changed.map(f => ({ label: f.label, from: show(f, value[f.key]), to: show(f, val(f)) })), { proof: needsProof ? proof ?? undefined : undefined, reason: reason.trim() || undefined, instant: allInstant });
     reset();
   };
   const setField = (f: FieldDef<T>, v: string) => setDraft(d => ({ ...d, [f.key]: v }));
@@ -189,7 +190,7 @@ function FormSection<T extends Record<string, string>>({ title, area, value, fie
       </div>
 
       {review && (
-        <Modal wide title="Review your change request" saveLabel="Submit request" saveDisabled={needsProof && !proof} onClose={() => setReview(false)} onSave={submit}>
+        <Modal wide title="Review your change request" saveLabel={allInstant ? "Apply changes" : "Submit request"} saveDisabled={needsProof && !proof} onClose={() => setReview(false)} onSave={submit}>
           <div className="overflow-x-auto no-scrollbar rounded-lg border border-[rgba(0,0,0,0.1)]">
             <table className="w-full text-sm">
               <thead><tr className="bg-[#f8fafc] text-[11px] font-semibold uppercase tracking-wider text-[#6b7c8e]"><th className="text-left px-4 py-2.5">Field</th><th className="text-left px-4 py-2.5">Current</th><th className="text-left px-4 py-2.5">New</th></tr></thead>
@@ -210,7 +211,7 @@ function FormSection<T extends Record<string, string>>({ title, area, value, fie
             </div>
           )}
           <Field label="Reason for the change (optional)" htmlFor="chg-reason"><textarea id="chg-reason" rows={3} className={inputCls() + " resize-y"} value={reason} onChange={e => setReason(e.target.value)} placeholder="Helps the reviewer approve the request faster." /></Field>
-          <p className="text-xs text-[#6b7c8e]">Your request is sent to UNICEF for verification. You will receive a case number, and the updated details apply once the request is approved.</p>
+          <p className="text-xs text-[#6b7c8e]">{allInstant ? "These changes apply immediately. A case is kept in My Data Updates for your records." : "Your request is sent to UNICEF for verification. You will receive a case number, and the updated details apply once the request is approved."}</p>
         </Modal>
       )}
     </Card>
@@ -329,7 +330,7 @@ export default function ProfileSection({ name }: { name: string }) {
       apply={(pr, v) => { pr.info = v; }}
       fields={[
         { group: "Identification", key: "vendorId", label: "Vendor ID", locked: true }, { group: "Identification", key: "vendorName", label: "Vendor name", locked: true },
-        { group: "Identification", key: "category", label: "Contract category", locked: true }, { group: "Identification", key: "taxId", label: "Tax ID", proof: true },
+        { group: "Identification", key: "category", label: "Contract category", locked: true }, { group: "Identification", key: "taxId", label: "Tax ID", instant: true },
         { group: "Personal details", key: "title", label: "Title", options: ["Mr", "Ms", "Mrs", "Dr", "Prof"] }, { group: "Personal details", key: "firstName", label: "First name", proof: true },
         { group: "Personal details", key: "lastName", label: "Last name", proof: true }, { group: "Personal details", key: "gender", label: "Gender", options: ["Female", "Male", "Non-binary", "Prefer not to say"] },
         { group: "Personal details", key: "dob", label: "Date of birth", type: "date", proof: true }, { group: "Personal details", key: "nationality", label: "Nationality" },
@@ -340,8 +341,8 @@ export default function ProfileSection({ name }: { name: string }) {
       apply={(pr, v) => { pr.contact = v; }}
       fields={[
         { group: "Contact details", key: "email", label: "Email", type: "email", locked: true, lockNote: "Can’t be edited" }, { group: "Contact details", key: "phone", label: "Phone" }, { group: "Contact details", key: "altPhone", label: "Alternate phone" },
-        { group: "Address details", key: "address", label: "Address" }, { group: "Address details", key: "city", label: "City" },
-        { group: "Address details", key: "postal", label: "Postal code" }, { group: "Address details", key: "country", label: "Country" }]} />
+        { group: "Address details", instant: true, key: "address", label: "Address" }, { group: "Address details", instant: true, key: "city", label: "City" },
+        { group: "Address details", instant: true, key: "postal", label: "Postal code" }, { group: "Address details", instant: true, key: "country", label: "Country" }]} />
   );
   if (name === "Experience") return (
     <ListSection<Exp> addLabel="Add experience" what="Experience" area="Experience" describe={x => `${x.role}, ${x.org} (${monthLabel(x.from)} – ${x.to ? monthLabel(x.to) : "Present"})`} items={[...p.exp].sort((x, y) => y.from.localeCompare(x.from))} empty="No experience added yet"

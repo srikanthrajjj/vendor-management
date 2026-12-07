@@ -607,6 +607,7 @@ export default function App() {
   const inv = invCounts(vendor), du = duCounts(vendor), unread = unreadByKind(vendor);
   const hm = hmCounts(vendor);
   const isHM = role === "hm";
+  const [noticeOpen, setNoticeOpen] = useState(true);
   useEffect(() => { document.title = role === "hm" ? "Hiring Manager Console" : "Vendor Portal"; }, [role]);
   const badges: Record<string, number> = { "hm-ads": hm.toReview, applications: actionItems(vendor).filter(a => a.kind === "clarify" || a.kind === "draft").length, notifications: allUnread(vendor), invoices: inv.mine, dataupdates: du.suspended + du.rejected };
   // Counts shown beside sub-menu items. Orange means it needs you.
@@ -810,6 +811,12 @@ export default function App() {
           </div>
 
           <div className="p-6">
+            {noticeOpen && ["Basic Information", "Contact"].includes(activeSubNav) && (
+              <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-[#bfe3f4] bg-[#eaf6fc] px-4 py-3">
+                <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-[#0b6d96]" aria-hidden />
+                <p className="flex-1 text-[13px] text-[#0b4a66] leading-relaxed">These are the details UNICEF holds on record for you. To change any of them, select <b>Request changes</b>. Address and Tax ID changes apply immediately. All other changes are reviewed and need supporting documents.</p>
+                <button onClick={() => setNoticeOpen(false)} aria-label="Dismiss" className="p-1 -m-1 rounded text-[#0b6d96] hover:bg-[#d6ecf8] focus-visible:outline-2 focus-visible:outline-[#1cabe2]"><X className="w-4 h-4" /></button>
+              </div>)}
             {activeSubNav !== "Banking" ? <ProfileSection name={activeSubNav} /> : (
             <div className="bg-white rounded-xl border border-[rgba(0,0,0,0.08)] overflow-hidden" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
 

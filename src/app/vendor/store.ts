@@ -272,13 +272,14 @@ export function replyInvoice(id: string, text: string) {
     else i.history.push({ at, text: "You sent a message" });
   });
 }
-export function addDataUpdate(d: { title: string; area: string; changes: DataUpdate["changes"]; proof?: string; reason?: string }): string {
+export function addDataUpdate(d: { title: string; area: string; changes: DataUpdate["changes"]; proof?: string; reason?: string; instant?: boolean }): string {
   let id = "";
   commit(s => {
     id = caseId("VENC", 1600, s.updates.map(u => u.id));
     const at = new Date().toISOString();
-    s.updates.unshift({ id, ...d, submittedAt: at, status: "Open", history: [{ at, text: "Request submitted" }, { at, text: "Sent to UNICEF for verification" }] });
-    s.mails.unshift({ id: rid(), kind: "cases", subject: `${d.title} case ${id} received`, at, caseNo: id, read: false, lines: mailLines.dataReceived(VENDOR.name, id, d.title), link: { section: "dataupdates", id, tab: "open" } });
+    const { instant, ...rest } = d;
+    s.updates.unshift({ id, ...rest, submittedAt: at, status: instant ? "Completed" : "Open", history: [{ at, text: "Request submitted" }, { at, text: instant ? "Applied immediately" : "Sent to UNICEF for verification" }] });
+    s.mails.unshift({ id: rid(), kind: "cases", subject: `${d.title} case ${id} received`, at, caseNo: id, read: false, lines: mailLines.dataReceived(VENDOR.name, id, d.title), link: { section: "dataupdates", id, tab: instant ? "completed" : "open" } });
   });
   return id;
 }
