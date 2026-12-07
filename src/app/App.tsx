@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import ImportedHeader, { HeaderInfo } from "@/imports/Header";
 import HMModule from "@/app/vendor/HM";
-import Landing from "@/app/vendor/Landing";
 import { toast } from "sonner";
 import { Toaster } from "sonner";
 import {
@@ -599,7 +598,8 @@ function generateCaseNumber(): string {
 }
 
 export default function App() {
-  const [role, setRole] = useState<"vendor" | "hm">(() => { try { return localStorage.getItem("vendor-portal-role") === "hm" ? "hm" : "vendor"; } catch { return "vendor"; } });
+  // Two separate portals: "/" is the vendor portal, "/hiring" is the Hiring Manager console.
+  const role: "vendor" | "hm" = /^\/hiring(\/|$)/i.test(window.location.pathname) ? "hm" : "vendor";
   const [activeNav, setActiveNav] = useState(role === "hm" ? "hm-dashboard" : "dashboard");
   const [oppId, setOppId] = useState<string | null>(null);
   const [oppTab, setOppTab] = useState("tender");
@@ -607,8 +607,7 @@ export default function App() {
   const inv = invCounts(vendor), du = duCounts(vendor), unread = unreadByKind(vendor);
   const hm = hmCounts(vendor);
   const isHM = role === "hm";
-  const [entered, setEntered] = useState(false);
-  const switchRole = (r: "vendor" | "hm") => { if (r === role) return; toast.dismiss(); try { localStorage.setItem("vendor-portal-role", r); } catch { /* ignore */ } setRole(r); setActiveNav(r === "hm" ? "hm-dashboard" : "dashboard"); setOppId(null); setOppTab(r === "hm" ? "all" : "tender"); };
+  useEffect(() => { document.title = role === "hm" ? "Hiring Manager Console" : "Vendor Portal"; }, [role]);
   const badges: Record<string, number> = { "hm-ads": hm.toReview, applications: actionItems(vendor).filter(a => a.kind === "clarify" || a.kind === "draft").length, notifications: allUnread(vendor), invoices: inv.mine, dataupdates: du.suspended + du.rejected };
   // Counts shown beside sub-menu items. Orange means it needs you.
   const childCounts: Record<string, [number, boolean]> = {
@@ -714,7 +713,6 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-[#f0f4f8] overflow-hidden" style={{ fontFamily: "'Inter', sans-serif" }}>
-      {!entered && <Landing onPick={r => { switchRole(r); setEntered(true); }} />}
       <Toaster position="top-right" richColors duration={Infinity} closeButton />
 
       {/* Modals */}
@@ -746,12 +744,8 @@ export default function App() {
       )}
 
       {/* ── Top Navbar ── */}
-      <div className="flex-shrink-0 z-30 relative" style={{ height: "48px" }}>
+      <div className="flex-shrink-0 z-30" style={{ height: "48px" }}>
         <HeaderInfo.Provider value={isHM ? HM_INFO : VENDOR_INFO}><ImportedHeader /></HeaderInfo.Provider>
-        <div className="absolute top-1/2 -translate-y-1/2 right-[210px] p-0.5 rounded-full bg-white/25 flex gap-0.5 z-10" role="group" aria-label="Switch role">
-          {([["vendor", "Vendor"], ["hm", "Hiring Manager"]] as const).map(([r, l]) => (
-            <button key={r} onClick={() => switchRole(r)} aria-pressed={role === r} className="text-[11px] rounded-full px-3 py-1 transition-colors whitespace-nowrap" style={{ backgroundColor: role === r ? "#fff" : "transparent", color: role === r ? "#0b5878" : "#0f3a52", fontWeight: role === r ? 700 : 500 }}>{l}</button>))}
-        </div>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
