@@ -111,6 +111,7 @@ export default function ResponseTab({ o, r, go }: { o: Opp; r?: Resp; go: Nav })
                       className={`grid grid-cols-1 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_212px] gap-x-5 gap-y-2 items-center rounded-lg border-[1.5px] border-dashed px-4 py-3 ${drag === d ? "border-[#1cabe2] bg-[#eef9fd]" : "border-[rgba(0,0,0,0.14)]"}`}>
                       <div>
                         <span className={`inline-block mb-1 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${def.mandatory ? "bg-[#fde6d8] text-[#b4440c]" : "bg-[#eef1f5] text-[#5c7490]"}`}>{def.mandatory ? "Mandatory" : "Optional"}</span>
+                        {(f || def.mandatory) && <span className={`inline-block mb-1 ml-1.5 whitespace-nowrap text-[10px] font-semibold rounded-full px-2 py-0.5 ${f ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#fbe3e1] text-[#b3261e]"}`}>{f ? "Completed" : "Incomplete"}</span>}
                         <p className="text-sm font-semibold text-[#1a2942]">{def.label}</p>
                         <p className="text-xs text-[#888] mt-0.5">{def.hint}</p>
                       </div>
