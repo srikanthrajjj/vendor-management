@@ -167,6 +167,13 @@ function commit(fn: (s: State) => void) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
   subs.forEach(f => f());
 }
+/** Keeps the Vendor portal and the Hiring Manager console (two tabs or windows, same browser) showing the same data live. */
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", e => {
+    if (e.storageArea !== localStorage || (e.key !== null && e.key !== KEY)) return;
+    state = load(); syncAds(state); subs.forEach(f => f());
+  });
+}
 export function useVendor(): State {
   return useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb); }; }, () => state, () => state);
 }
