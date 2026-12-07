@@ -26,7 +26,7 @@ export function HMDashboard({ go }: { go: Nav }) {
                   <p className="text-sm font-bold text-[#1a2942] truncate">{o.title}</p>
                   <p className="text-xs text-[#6b7c8e]">{o.no} · {phase === "Evaluating" ? "Deadline passed, ready to award" : `${countdown(o)} · closes ${fmtDate(o.deadline)}`}</p>
                 </div>
-                <div className="hidden sm:block text-xs text-right text-[#37495f]"><b className="text-[#0f1f38]">{total}</b> response{total === 1 ? "" : "s"}{review > 0 && <span className="text-[#b4440c] font-semibold"> · {review} to review</span>}{waiting > 0 && <span> · {waiting} waiting on vendor</span>}</div>
+                <div className="hidden sm:block text-xs text-right text-[#37495f]"><b className="text-[#0f1f38]">{total}</b> response{total === 1 ? "" : "s"}{waiting > 0 && <span> · {waiting} waiting on vendor</span>}</div>
                 <Btn size="sm" onClick={() => go("hm-ads", o.id, "responses")}>{review > 0 ? "Review" : "Open"}</Btn>
               </li>))}</ul>)}
         </Card>

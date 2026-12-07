@@ -32,7 +32,7 @@ export default function HMAdDetail({ id, tab, go }: { id: string; tab: string; g
         {phase === "Draft" && <Btn size="sm" onClick={() => go("hm-publish", o.id)}>Edit and publish</Btn>}
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        {([["Deadline", fmtDate(o.deadline), phase === "Open" ? countdown(o) : ""], ["Responses", String(bids.length), `${bids.filter(b => b.status === "Applied").length} to review`], ["Budget", `${o.cur} ${o.budget}`, o.type], ["Location", o.loc, o.duration]] as const).map(([k, v, h]) => (
+        {([["Deadline", fmtDate(o.deadline), phase === "Open" ? countdown(o) : ""], ["Responses", String(bids.length), ""], ["Budget", `${o.cur} ${o.budget}`, o.type], ["Location", o.loc, o.duration]] as const).map(([k, v, h]) => (
           <Card key={k} className="px-4 py-3"><p className="text-[11px] text-[#888]">{k}</p><p className="text-sm font-bold text-[#1a2942] truncate">{v}</p><p className="text-[11px] text-[#888] truncate">{h || " "}</p></Card>))}
       </div>
       {phase === "Awarded" && meta && (
