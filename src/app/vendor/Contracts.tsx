@@ -131,11 +131,11 @@ export default function Contracts({ tab }: { tab: string }) {
           </div>
           <p className="text-sm text-[#37495f] ml-auto"><b className="text-[#0f1f38]">{list.length}</b>{q ? ` of ${pool.length}` : ""} contract{list.length === 1 && !q ? "" : "s"}</p>
           <div className="flex items-center gap-2">
-            <label htmlFor="po-sort" className="text-sm text-[#37495f]">Sort</label>
+            <label htmlFor="po-sort" className="text-sm text-[#37495f]">Sort by</label>
             <select id="po-sort" className={inputCls() + " !w-auto"} value={sort} onChange={e => setSort(e.target.value as Sort)}>
-              <option value="end-asc">Ending soonest</option>
-              <option value="end-desc">Ending latest</option>
-              <option value="po">PO number</option>
+              <option value="end-asc">End date: nearest first</option>
+              <option value="end-desc">End date: farthest first</option>
+              <option value="po">PO number: low to high</option>
             </select>
           </div>
         </Card>
