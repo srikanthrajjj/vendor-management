@@ -33,7 +33,7 @@ function ContractRow({ c, active, onOpen }: { c: Contract; active: boolean; onOp
 function Pill({ active }: { active: boolean }) {
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${active ? "bg-[#dff3e8] text-[#00693a]" : "bg-[#eef1f5] text-[#5c7490]"}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{active ? "Active" : "Expired"}
+      {active ? "Active" : "Expired"}
     </span>
   );
 }

@@ -44,7 +44,7 @@ function Row({ o, go }: { o: Opp; go: Nav }) {
         </span>
       </button>
       <span className="hidden md:block w-[112px] text-right flex-shrink-0">
-        {r ? <StatusPill status={statusOf(o, s)} /> : soon ? <span className="inline-flex rounded-full bg-[#fff4cf] text-[#8a5a00] text-[11px] font-semibold px-2.5 py-0.5">Closing soon</span> : <span className="inline-flex items-center gap-1 rounded-full bg-[#dff3e8] text-[#00693a] text-[11px] font-semibold px-2.5 py-0.5"><span className="w-1.5 h-1.5 rounded-full bg-current" />Open</span>}
+        {r ? <StatusPill status={statusOf(o, s)} /> : soon ? <span className="inline-flex rounded-full bg-[#fff4cf] text-[#8a5a00] text-[11px] font-semibold px-2.5 py-0.5">Closing soon</span> : <span className="inline-flex items-center gap-1 rounded-full bg-[#dff3e8] text-[#00693a] text-[11px] font-semibold px-2.5 py-0.5">Open</span>}
       </span>
       <span className="w-[96px] flex-shrink-0 text-right">
         {!r ? <Btn size="sm" disabled={isClosed(o)} onClick={() => { startResponse(o.id); go("opportunities", o.id, "response"); }}>Apply</Btn>

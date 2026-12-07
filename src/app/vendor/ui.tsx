@@ -25,7 +25,7 @@ const PILL: Record<Status, string> = {
 export function StatusPill({ status }: { status: Status }) {
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${PILL[status]}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{status}
+      {status}
     </span>
   );
 }
@@ -167,7 +167,7 @@ const TONE: Record<Tone, string> = {
   alert: "bg-[#fde6d8] text-[#b4440c]", bad: "bg-[#fbe3e1] text-[#b3261e]", muted: "bg-[#eef1f5] text-[#5c7490]",
 };
 export function TonePill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone]}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{children}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone]}`}>{children}</span>;
 }
 
 /* Search box with an optional filter select, shared by the case lists. */
