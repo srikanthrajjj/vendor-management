@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { Award, Download, Eye, FileText, LayoutGrid, List, Paperclip, Search, Send, Sparkles } from "lucide-react";
+import { Award, FileText, LayoutGrid, List, Paperclip, Search, Send, Sparkles } from "lucide-react";
 import { ADS, BidView, DOCS, Opp, addDays, adPhase, bidsFor, countdown, evalKey, fmtDate, fmtDateTime, fmtIso, fmtSize, hmAward, hmClarify, hmMessage, docState, hmReject, hmRequestDoc, hmReview, money, oppById, saveEval, totalScore, useVendor } from "./store";
 import { Btn, Card, CardHead, Crumbs, Empty, Field, Nav, PillTabs, TonePill, downloadText, fail, inputCls, ok } from "./ui";
 import type { FileMeta } from "./store";
@@ -276,9 +276,9 @@ function Review({ o, b, go }: { o: Opp; b: BidView; go: Nav }) {
                 <div className="flex items-center gap-3">
                   <FileText className="w-4 h-4 text-[#999] flex-shrink-0" aria-hidden />
                   <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-[#1a2942]">{DOCS[d].label}</p><p className="text-xs text-[#888] truncate">{f ? `${f.name} · ${fmtSize(f.size)}` : "Not attached"}{f?.validTo ? ` · Valid until ${fmtDate(f.validTo)}` : ""}</p>
-                    {f && <p className="mt-1 flex gap-3 text-xs font-semibold text-[#0b6d96]">
-                      <button type="button" onClick={() => setView(d)} aria-label={`View ${DOCS[d].label}`} className="inline-flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-[#1cabe2]"><Eye className="w-3 h-3" aria-hidden />View</button>
-                      <button type="button" onClick={() => saveDoc(b, d, f)} aria-label={`Download ${DOCS[d].label}`} className="inline-flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-[#1cabe2]"><Download className="w-3 h-3" aria-hidden />Download</button>
+                    {f && <p className="mt-0.5 flex gap-3 text-[11px] font-medium text-[#0b6d96]">
+                      <button type="button" onClick={() => setView(d)} aria-label={`View ${DOCS[d].label}`} className="text-[11px] hover:underline focus-visible:outline-2 focus-visible:outline-[#1cabe2]">View</button>
+                      <button type="button" onClick={() => saveDoc(b, d, f)} aria-label={`Download ${DOCS[d].label}`} className="text-[11px] hover:underline focus-visible:outline-2 focus-visible:outline-[#1cabe2]">Download</button>
                     </p>}</div>
                   {docState(f) && docState(f) !== "Active" && !b.flags?.[d] && <TonePill tone={docState(f) === "Expired" ? "bad" : "warn"}>{docState(f)}</TonePill>}
                   {b.flags?.[d] ? <TonePill tone="alert">Resubmission requested</TonePill> : <TonePill tone={f ? "ok" : DOCS[d].mandatory ? "alert" : "muted"}>{f ? "Attached" : DOCS[d].mandatory ? "Missing" : "Not provided"}</TonePill>}
@@ -363,7 +363,7 @@ function DocViewer({ label, f, vendor, no, close, onDownload }: { label: string;
       <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto">
         <div className="flex items-start gap-3 px-6 py-4 border-b border-[rgba(0,0,0,0.08)]">
           <div className="flex-1 min-w-0"><h2 className="text-base font-bold text-[#1a2942]">{label}</h2><p className="text-xs text-[#888] break-all">{f.name} · {fmtSize(f.size)} · {vendor} · {no}</p></div>
-          <Btn size="sm" variant="secondary" onClick={onDownload}><Download className="w-3.5 h-3.5" aria-hidden />Download</Btn>
+          <Btn size="sm" variant="secondary" onClick={onDownload}>Download</Btn>
           <Btn size="sm" variant="ghost" autoFocus onClick={close}>Close</Btn>
         </div>
         <div className="p-6 bg-[#f4f7fa]">
