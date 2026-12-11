@@ -1,0 +1,1 @@
+{ "rewrites": [{ "source": "/hiring", "destination": "/index.html" }, { "source": "/hiring/(.*)", "destination": "/index.html" }] }
